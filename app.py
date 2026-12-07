@@ -602,6 +602,172 @@ def reveal(job_id):
     return jsonify(ok=True)
 
 
+
+# ---------- editor de áudio ----------
+AUDIO_FORMATS = {"mp3", "wav"}
+PEAK_RATE = 16000          # amostras por segundo usadas só para desenhar a onda
+_peaks_cache: dict = {}    # (id, mtime) -> {"duration", "peaks"}
+
+
+def run_ffmpeg(args: list, **kw) -> subprocess.CompletedProcess:
+    flags = subprocess.CREATE_NO_WINDOW if IS_WIN else 0
+    return subprocess.run([FFMPEG or "ffmpeg", "-hide_banner", *args], creationflags=flags, **kw)
+
+
+def media_duration(path: Path) -> float:
+    """Duração em segundos, lida do cabeçalho pelo ffmpeg."""
+    err = run_ffmpeg(["-i", str(path)], capture_output=True, text=True, errors="ignore").stderr
+    m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", err)
+    return int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0.0
+
+
+def audio_peaks(path: Path, n: int) -> dict:
+    """Mínimo e máximo de cada pedacinho do áudio (n pedaços) para desenhar a onda."""
+    from array import array
+
+    est = max(media_duration(path), 0.1)
+    bucket = max(1, int(est * PEAK_RATE / n))
+    flags = subprocess.CREATE_NO_WINDOW if IS_WIN else 0
+    proc = subprocess.Popen(
+        [FFMPEG or "ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(PEAK_RATE), "-f", "s16le", "-"],
+        stdout=subprocess.PIPE, creationflags=flags)
+    peaks, total, rest = [], 0, b""
+    size = bucket * 2
+    while True:
+        chunk = proc.stdout.read(size * 64)
+        if not chunk:
+            break
+        data = rest + chunk
+        cut = len(data) - len(data) % size
+        rest = data[cut:]
+        for i in range(0, cut, size):
+            a = array("h", data[i:i + size])
+            peaks += (min(a) >> 8, max(a) >> 8)
+            total += len(a)
+    if len(rest) >= 2:
+        a = array("h", rest[:len(rest) - len(rest) % 2])
+        peaks += (min(a) >> 8, max(a) >> 8)
+        total += len(a)
+    proc.wait()
+    return {"duration": round(total / PEAK_RATE, 3), "peaks": peaks}
+
+
+def editable_job(job_id: str) -> dict | None:
+    with lock:
+        job = jobs.get(job_id)
+    if job and job.get("status") == "pronto" and job_path(job).exists():
+        return job
+    return None
+
+
+@app.get("/api/media/<job_id>")
+def media(job_id):
+    """Entrega o arquivo para tocar dentro do app (aceita pedaços, então dá pra pular no meio)."""
+    job = editable_job(job_id)
+    if not job:
+        return jsonify(error="Arquivo não disponível"), 404
+    return send_file(job_path(job), conditional=True)
+
+
+@app.get("/api/peaks/<job_id>")
+def peaks(job_id):
+    job = editable_job(job_id)
+    if not job:
+        return jsonify(error="Arquivo não disponível"), 404
+    n = min(max(int(request.args.get("n", 4000)), 100), 20000)
+    path = job_path(job)
+    key = (job_id, path.stat().st_mtime, n)
+    if key not in _peaks_cache:
+        _peaks_cache.clear()  # guarda só a onda da última música aberta
+        _peaks_cache[key] = audio_peaks(path, n)
+    return jsonify(_peaks_cache[key])
+
+
+def edit_filter(dur: float, start: float, end: float, mode: str, fade_in: float, fade_out: float) -> tuple[str, float]:
+    """Monta o filtro do ffmpeg (corte + fades). Devolve o filtro e a duração final."""
+    start, end = max(0.0, min(start, dur)), max(0.0, min(end, dur))
+    if end < start:
+        start, end = end, start
+    has_sel = end - start >= 0.05
+    if mode == "keep" and has_sel:
+        graph, new = f"[0:a]atrim=start={start:.4f}:end={end:.4f},asetpts=PTS-STARTPTS", end - start
+    elif mode == "delete" and has_sel:
+        before, after = start > 0.02, dur - end > 0.02
+        if before and after:
+            xf = 0.015  # emenda com um crossfade curtinho para não dar estalo
+            graph = (f"[0:a]asplit=2[p][q];[p]atrim=end={start:.4f},asetpts=PTS-STARTPTS[a];"
+                     f"[q]atrim=start={end:.4f},asetpts=PTS-STARTPTS[b];[a][b]acrossfade=d={xf}:c1=tri:c2=tri")
+            new = dur - (end - start) - xf
+        elif before:
+            graph, new = f"[0:a]atrim=end={start:.4f},asetpts=PTS-STARTPTS", start
+        elif after:
+            graph, new = f"[0:a]atrim=start={end:.4f},asetpts=PTS-STARTPTS", dur - end
+        else:
+            raise ValueError("Não dá para apagar a música inteira.")
+    else:
+        graph, new = "[0:a]anull", dur
+    fade_in, fade_out = min(max(fade_in, 0), new / 2), min(max(fade_out, 0), new / 2)
+    if fade_in > 0:
+        graph += f",afade=t=in:st=0:d={fade_in:.3f}"
+    if fade_out > 0:
+        graph += f",afade=t=out:st={new - fade_out:.4f}:d={fade_out:.3f}"
+    return graph, new
+
+
+@app.post("/api/edit/<job_id>")
+def edit_audio(job_id):
+    """Salva uma cópia editada (corte, fades, volume) ao lado do original. O original não muda."""
+    job = editable_job(job_id)
+    if not job:
+        return jsonify(error="Arquivo não disponível"), 404
+    fmt = job.get("format", "mp3")
+    if fmt not in AUDIO_FORMATS:
+        return jsonify(error="O editor de áudio funciona com MP3 e WAV."), 400
+    data = request.get_json(force=True)
+    src = job_path(job)
+    dur = media_duration(src)
+    try:
+        graph, _ = edit_filter(dur, float(data.get("start") or 0), float(data.get("end") or dur),
+                               data.get("mode", "keep"), float(data.get("fade_in") or 0), float(data.get("fade_out") or 0))
+        gain = max(-24.0, min(24.0, float(data.get("gain") or 0)))
+    except ValueError as e:
+        return jsonify(error=str(e) if "música" in str(e) else "Valores de edição inválidos."), 400
+
+    if data.get("normalize"):
+        # 1ª passada: mede o pico do resultado; 2ª: sobe/desce o volume para o pico ficar em -0,3 dB
+        err = run_ffmpeg(["-i", str(src), "-filter_complex", graph + ",volumedetect", "-f", "null", "-"],
+                         capture_output=True, text=True, errors="ignore").stderr
+        m = re.search(r"max_volume: (-?[\d.]+) dB", err)
+        gain = -0.3 - float(m[1]) if m else 0.0
+    if abs(gain) >= 0.05:
+        graph += f",volume={gain:.2f}dB"
+    graph += "[out]"
+
+    folder = src.parent
+    out = folder / unique_name(f"{src.stem} (editado){src.suffix}", set(), folder)
+    tmp = folder / f".{out.stem}.editando{out.suffix}"
+    args = ["-y", "-v", "error", "-i", str(src), "-filter_complex", graph, "-map", "[out]"]
+    if fmt == "mp3":
+        args += ["-map", "0:v?", "-c:v", "copy", "-disposition:v", "attached_pic",
+                 "-c:a", "libmp3lame", "-b:a", f"{job.get('quality') or '320'}k",
+                 "-map_metadata", "0", "-id3v2_version", "3"]
+    else:
+        args += ["-c:a", "pcm_s24le", "-map_metadata", "0"]
+    result = run_ffmpeg(args + [str(tmp)], capture_output=True, text=True, errors="ignore")
+    if result.returncode != 0 or not tmp.exists():
+        tmp.unlink(missing_ok=True)
+        return jsonify(error="Não deu para salvar a edição. " + (result.stderr.strip().splitlines() or [""])[-1][:200]), 500
+    tmp.replace(out)
+
+    new_id = uuid.uuid4().hex[:10]
+    new = {**job, "id": new_id, "file": out.name, "path": str(out), "size": out.stat().st_size,
+           "title": f"{job.get('title') or src.stem} (editado)", "created": time.time(),
+           "downloaded": False, "edited_from": job_id}
+    with lock:
+        jobs[new_id] = new
+    save_jobs()
+    return jsonify(new)
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))

@@ -24,6 +24,12 @@
   - Dá preferência a H.264 + AAC, que abrem em qualquer player. MP4, MOV e MKV saem sem recodificar, então não perdem qualidade.
 - **Você escolhe onde salvar**: em "📂 Salvar em", clique em **Trocar pasta** e os arquivos prontos vão direto para lá, sem sobrescrever nada que já exista. O botão **Padrão** volta para a pasta `downloads` do app.
 - **Links do Spotify**: o áudio do Spotify é protegido, então o app lê o nome, o artista, o álbum e a capa da página pública da música, acha a mesma faixa no YouTube e grava os dados e a capa do Spotify no MP3. Funciona com links de **música**, **playlist** e **álbum**. Uma playlist ou um álbum viram um item por música na lista; a lista de faixas vem da página pública de "incorporar" do Spotify, que mostra até cerca de 100 faixas.
+- **Editor de áudio** (botão **✂️ Editar** em cada MP3 ou WAV pronto):
+  - mostra a onda da música, com zoom pela rodinha do mouse, e toca a partir de qualquer ponto;
+  - arraste na onda para marcar um trecho e escolha **manter só o trecho** ou **apagar o trecho**;
+  - **fade in**, **fade out**, **volume** e **normalizar** (pico em -0,3 dB, sem estourar);
+  - **Ouvir como vai ficar** toca a prévia do corte, com os fades e o volume;
+  - salva uma **cópia** ("Música (editado).mp3") na mesma pasta, mantendo capa, título e qualidade. O original não muda.
 - **Lista de links + "Baixar tudo"**: cada link começa a converter assim que é colado, até 3 ao mesmo tempo, e os demais esperam a vez. No fim, dá para **baixar tudo** ou **só os selecionados** de uma vez:
   - na janela do app, você escolhe uma pasta e os arquivos são copiados para lá;
   - no navegador, vem tudo num `.zip`.

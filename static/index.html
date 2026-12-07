@@ -213,11 +213,64 @@
   @keyframes out { to { opacity: 0; transform: translateX(30px) scale(.96); } }
 
   /* aviso flutuante */
-  .toast { position: fixed; left: 50%; bottom: 24px; z-index: 20; max-width: calc(100% - 32px); transform: translate(-50%, 30px); opacity: 0;
+  .toast { position: fixed; left: 50%; bottom: 24px; z-index: 40; max-width: calc(100% - 32px); transform: translate(-50%, 30px); opacity: 0;
     padding: 12px 18px; border-radius: 14px; background: #1d1130; border: 1px solid rgba(184, 255, 92, .4); color: var(--text); font-size: 14px;
     box-shadow: 0 20px 50px -20px #000; transition: transform .35s cubic-bezier(.3, 1.5, .5, 1), opacity .25s; overflow-wrap: anywhere; }
   .toast.show { transform: translate(-50%, 0); opacity: 1; }
   .toast.err { border-color: var(--err); }
+
+  /* ---------- editor de áudio ---------- */
+  a.dl.small.edit { color: #ffd1e4; }
+  a.dl.small.edit:hover { background: rgba(255, 61, 139, .22); }
+  .ed-back { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px;
+    background: rgba(8, 4, 14, .78); animation: fadeIn .2s both; }
+  @keyframes fadeIn { from { opacity: 0; } }
+  .ed { width: min(900px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 18px 20px 20px; border-radius: 22px;
+    background: #170d26; border: 1px solid var(--line); box-shadow: 0 40px 90px -30px #000;
+    animation: edIn .4s cubic-bezier(.3, 1.3, .5, 1) both; }
+  @keyframes edIn { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+  .ed-head { display: flex; align-items: center; gap: 12px; }
+  .ed-head img { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; background: rgba(255, 255, 255, .08); flex: none; }
+  .ed-head img:not([src]) { visibility: hidden; }
+  .ed-name { flex: 1; min-width: 0; }
+  .ed-name b { display: block; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ed-name small { color: var(--muted); font-size: 12.5px; }
+  .wave { position: relative; height: 180px; margin-top: 14px; border-radius: 14px; background: rgba(0, 0, 0, .35);
+    border: 1px solid var(--line); cursor: text; touch-action: none; overflow: hidden; user-select: none; }
+  .wave canvas { display: block; width: 100%; height: 100%; }
+  .wave .wload { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 14px; }
+  .wave.grab { cursor: ew-resize; }
+  .ed-zoom { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #7f739a; font-size: 12px; }
+  .ed-zoom span { flex: 1; }
+  .mini { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--text); background: rgba(255, 255, 255, .07);
+    border: 1px solid var(--line); border-radius: 9px; padding: 5px 10px; cursor: pointer; transition: background .2s, border-color .2s; }
+  .mini:hover:not(:disabled) { background: rgba(255, 255, 255, .15); border-color: var(--pink); }
+  .mini:disabled { opacity: .35; cursor: default; }
+  .ed-transport { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .play { width: 46px; height: 46px; border-radius: 50%; border: 0; cursor: pointer; font-size: 17px; color: #1a0b1f;
+    background: linear-gradient(135deg, var(--pink), var(--orange)); box-shadow: 0 10px 26px -10px var(--pink); transition: transform .15s; }
+  .play:hover { transform: scale(1.07); }
+  .clock { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 15px; min-width: 120px; }
+  .clock small { color: var(--muted); font-weight: 500; }
+  .selbox { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--muted); font-size: 13px; }
+  .selbox input { flex: none; width: 82px; font: inherit; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--text); text-align: center;
+    background: rgba(0, 0, 0, .3); border: 1px solid var(--line); border-radius: 8px; padding: 6px 4px; }
+  .selbox input:focus { outline: none; border-color: var(--pink); box-shadow: none; }
+  .ed-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 14px; }
+  .ed-card { padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+  .ed-card h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .ed-card .seg { width: 100%; }
+  .ed-card .seg button { flex: 1; font-size: 13px; padding: 7px 6px; }
+  .ed-card p { margin: 8px 0 0; color: #8f82a8; font-size: 12px; }
+  .rng { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .rng + .rng { margin-top: 8px; }
+  .rng label { width: 58px; color: var(--muted); }
+  .rng input[type=range] { flex: 1; accent-color: var(--pink); padding: 0; border: 0; background: none; box-shadow: none; border-radius: 0; }
+  .rng output { width: 54px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .rng.off { opacity: .35; pointer-events: none; }
+  .ed-card .chk { margin-top: 10px; }
+  .ed-foot { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+  .ed-foot span { flex: 1; color: #8f82a8; font-size: 12.5px; }
 
   .empty { text-align: center; color: #7f739a; margin-top: 34px; font-size: 14px; animation: fadeUp .8s 1.2s both; }
   footer { text-align: center; color: #6c6187; font-size: 12px; margin-top: 50px; }
@@ -641,6 +694,12 @@ function render(li, job, restored = false) {
       }
       li.querySelector('.acts').prepend(a);
     }
+    if (AUDIO_EDIT.has(fmt) && !li.querySelector('.edit')) {
+      const e = document.createElement('a');
+      e.className = 'dl small edit'; e.href = '#'; e.textContent = '✂️ Editar'; e.title = 'Cortar, fade e volume';
+      e.addEventListener('click', ev => { ev.preventDefault(); openEditor(job); });
+      li.querySelector('.acts').prepend(e);
+    }
   } else if (job.status === 'erro') {
     setMeta(li, fmt, job.error || 'Erro', 'err');
     bar?.remove(); li.classList.add('fail');
@@ -664,6 +723,343 @@ function render(li, job, restored = false) {
     setMeta(li, fmt, job.status + (downloading ? ` · ${job.progress}%` : '…'));
   }
   refreshBar();
+}
+
+// ---------- editor de áudio ----------
+const AUDIO_EDIT = new Set(['mp3', 'wav']);
+const fmtTime = (t, dec = 1) => {
+  t = Math.max(0, t || 0);
+  const m = Math.floor(t / 60), s = (t - m * 60).toFixed(dec);
+  return `${m}:${s.padStart(dec ? 3 + dec : 2, '0')}`;
+};
+const parseTime = v => {
+  const m = String(v).trim().replace(',', '.').match(/^(?:(\d+):)?(\d+(?:\.\d*)?)$/);
+  return m ? (+m[1] || 0) * 60 + +m[2] : NaN;
+};
+const ed = { el: null };
+
+function openEditor(job) {
+  if (ed.el) closeEditor();
+  const back = document.createElement('div');
+  back.className = 'ed-back';
+  back.innerHTML = `
+  <div class="ed" role="dialog" aria-modal="true" aria-label="Editor de áudio">
+    <div class="ed-head"><img alt=""><div class="ed-name"><b></b><small></small></div><button class="x close" title="Fechar (Esc)">×</button></div>
+    <div class="wave"><canvas></canvas><div class="wload">Desenhando a onda…</div></div>
+    <div class="ed-zoom"><span>Arraste na onda para marcar um trecho · clique para escolher de onde tocar · rodinha do mouse dá zoom</span>
+      <button class="mini" data-z="in" title="Aproximar">＋</button><button class="mini" data-z="out" title="Afastar">−</button>
+      <button class="mini" data-z="sel">Zoom no trecho</button><button class="mini" data-z="fit">Ver tudo</button></div>
+    <div class="ed-transport">
+      <button class="play" title="Tocar / pausar (espaço)">▶</button>
+      <div class="clock"><span class="now">0:00.0</span> <small>/ <span class="tot">…</span></small></div>
+      <button class="mini preview">🎧 Ouvir como vai ficar</button>
+      <div class="selbox">Trecho <input class="s0" value="—" title="Início (min:seg)"> até <input class="s1" value="—" title="Fim (min:seg)">
+        <button class="mini clr" title="Desmarcar o trecho">Limpar</button></div>
+    </div>
+    <div class="ed-grid">
+      <div class="ed-card"><h4>Corte</h4>
+        <div class="seg emode"><span class="pill"></span><button type="button" data-v="keep" class="on">Manter trecho</button><button type="button" data-v="delete">Apagar trecho</button></div>
+        <p class="mnote"></p></div>
+      <div class="ed-card"><h4>Entrada e saída</h4>
+        <div class="rng"><label>Fade in</label><input type="range" class="fi" min="0" max="10" step="0.1" value="0"><output>0 s</output></div>
+        <div class="rng"><label>Fade out</label><input type="range" class="fo" min="0" max="10" step="0.1" value="0"><output>0 s</output></div></div>
+      <div class="ed-card"><h4>Volume</h4>
+        <div class="rng vol"><label>Volume</label><input type="range" class="gain" min="-12" max="12" step="0.5" value="0"><output>0 dB</output></div>
+        <label class="chk"><input type="checkbox" class="norm"><span></span>Normalizar (no máximo, sem estourar)</label></div>
+    </div>
+    <div class="ed-foot"><span>O original não muda: a edição vira um arquivo novo, na mesma pasta.</span>
+      <button class="ghost cancel">Cancelar</button><button class="dlall save">Salvar cópia editada</button></div>
+  </div>`;
+  document.body.append(back);
+  const q = sel => back.querySelector(sel);
+  const audio = new Audio('/api/media/' + job.id);
+  audio.preload = 'auto';
+  Object.assign(ed, { el: back, q, job, audio, dur: 0, peaks: null, view: [0, 1], sel: null, mode: 'keep',
+    playEnd: null, raf: 0, ctx: null, gainNode: null, drag: null });
+
+  if (job.thumbnail) q('.ed-head img').src = job.thumbnail;
+  q('.ed-name b').textContent = job.title || job.file;
+  q('.ed-name small').textContent = `${(job.format || 'mp3').toUpperCase()} · ${job.file}`;
+
+  fetch(`/api/peaks/${job.id}?n=20000`).then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+    if (ed.job !== job) return;
+    ed.dur = d.duration; ed.peaks = d.peaks; ed.view = [0, d.duration];
+    q('.wload').remove();
+    q('.tot').textContent = fmtTime(d.duration, 0);
+    syncSel(); draw();
+  }).catch(() => { if (ed.job === job) q('.wload').textContent = 'Não deu para ler este arquivo.'; });
+
+  // modo do corte (mesmo estilo dos seletores do painel)
+  const seg = q('.emode'), pill = seg.querySelector('.pill');
+  const movePill = () => { const b = seg.querySelector('.on'); pill.style.width = b.offsetWidth + 'px'; pill.style.transform = `translateX(${b.offsetLeft}px)`; };
+  seg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    seg.querySelector('.on').classList.remove('on'); b.classList.add('on');
+    ed.mode = b.dataset.v; movePill(); syncSel(); draw();
+  }));
+  requestAnimationFrame(movePill);
+
+  const wave = q('.wave');
+  const xOf = e => e.clientX - wave.getBoundingClientRect().left;
+  wave.addEventListener('pointerdown', e => {
+    if (!ed.peaks) return;
+    wave.setPointerCapture(e.pointerId);
+    const x = xOf(e);
+    let edge = null;
+    if (ed.sel) edge = Math.abs(x - tx(ed.sel[0])) < 8 ? 0 : Math.abs(x - tx(ed.sel[1])) < 8 ? 1 : null;
+    ed.drag = { x, edge, anchor: edge === null ? clampT(xt(x)) : ed.sel[1 - edge], moved: edge !== null };
+  });
+  wave.addEventListener('pointermove', e => {
+    const x = xOf(e);
+    if (!ed.drag) {
+      const near = ed.sel && (Math.abs(x - tx(ed.sel[0])) < 8 || Math.abs(x - tx(ed.sel[1])) < 8);
+      wave.classList.toggle('grab', !!near);
+      return;
+    }
+    if (Math.abs(x - ed.drag.x) > 3) ed.drag.moved = true;
+    if (!ed.drag.moved) return;
+    const t = clampT(xt(x)), a = ed.drag.anchor;
+    ed.sel = [Math.min(a, t), Math.max(a, t)];
+    syncSel(); draw();
+  });
+  const endDrag = e => {
+    if (!ed.drag) return;
+    if (!ed.drag.moved) { audio.currentTime = clampT(xt(xOf(e))); ed.playEnd = null; }
+    if (ed.sel && ed.sel[1] - ed.sel[0] < 0.05) ed.sel = null;
+    ed.drag = null; syncSel(); draw();
+  };
+  wave.addEventListener('pointerup', endDrag);
+  wave.addEventListener('pointercancel', () => { ed.drag = null; });
+  wave.addEventListener('wheel', e => {
+    if (!ed.peaks) return;
+    e.preventDefault();
+    const [v0, v1] = ed.view, span = v1 - v0;
+    if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+      const d = (e.deltaX || e.deltaY) / wave.clientWidth * span;
+      return setView(v0 + d, v1 + d);
+    }
+    const t = xt(xOf(e)), ns = Math.min(ed.dur, Math.max(0.5, span * Math.exp(e.deltaY * 0.0015)));
+    const n0 = t - (t - v0) * ns / span;
+    setView(n0, n0 + ns);
+  }, { passive: false });
+
+  back.querySelectorAll('[data-z]').forEach(b => b.addEventListener('click', () => {
+    const [v0, v1] = ed.view, span = v1 - v0, c = (v0 + v1) / 2;
+    const z = b.dataset.z;
+    if (z === 'in') setView(c - span / 4, c + span / 4);
+    if (z === 'out') setView(c - span, c + span);
+    if (z === 'fit') setView(0, ed.dur);
+    if (z === 'sel' && ed.sel) { const pad = (ed.sel[1] - ed.sel[0]) * 0.08 + 0.2; setView(ed.sel[0] - pad, ed.sel[1] + pad); }
+  }));
+
+  q('.play').addEventListener('click', togglePlay);
+  q('.preview').addEventListener('click', () => {
+    if (!ed.peaks) return;
+    if (ed.sel && ed.mode === 'keep') { audio.currentTime = ed.sel[0]; ed.playEnd = ed.sel[1]; }
+    else if (ed.sel) { audio.currentTime = Math.max(0, ed.sel[0] - 3); ed.playEnd = Math.min(ed.dur, ed.sel[1] + 3); }
+    else { audio.currentTime = 0; ed.playEnd = null; }
+    startAudio();
+  });
+  q('.clr').addEventListener('click', () => { ed.sel = null; syncSel(); draw(); });
+  const onTimeInput = () => {
+    const a = parseTime(q('.s0').value), b = parseTime(q('.s1').value);
+    if (isFinite(a) && isFinite(b) && Math.abs(b - a) >= 0.05) ed.sel = [clampT(Math.min(a, b)), clampT(Math.max(a, b))];
+    syncSel(); draw();
+  };
+  q('.s0').addEventListener('change', onTimeInput);
+  q('.s1').addEventListener('change', onTimeInput);
+
+  const sliders = [['.fi', v => v + ' s'], ['.fo', v => v + ' s'], ['.gain', v => (v > 0 ? '+' : '') + v + ' dB']];
+  sliders.forEach(([cls, show]) => {
+    const inp = q(cls);
+    inp.addEventListener('input', () => { inp.nextElementSibling.textContent = show(+inp.value); draw(); });
+  });
+  q('.norm').addEventListener('change', () => { q('.vol').classList.toggle('off', q('.norm').checked); draw(); });
+
+  audio.addEventListener('play', () => { q('.play').textContent = '⏸'; loop(); });
+  audio.addEventListener('pause', () => { q('.play').textContent = '▶'; draw(); });
+  audio.addEventListener('ended', () => { q('.play').textContent = '▶'; });
+  audio.addEventListener('error', () => { if (ed.audio === audio && audio.getAttribute('src')) toast('Não deu para tocar este arquivo aqui.', true); });
+
+  q('.close').addEventListener('click', closeEditor);
+  q('.cancel').addEventListener('click', closeEditor);
+  q('.save').addEventListener('click', saveEdit);
+  addEventListener('resize', draw);
+  document.addEventListener('keydown', edKeys);
+}
+
+function closeEditor() {
+  if (!ed.el) return;
+  cancelAnimationFrame(ed.raf);
+  const a = ed.audio;
+  ed.audio = null;
+  a.pause(); a.removeAttribute('src'); a.load();
+  ed.ctx?.close();
+  ed.el.remove();
+  removeEventListener('resize', draw);
+  document.removeEventListener('keydown', edKeys);
+  Object.assign(ed, { el: null, job: null, peaks: null });
+}
+
+function edKeys(e) {
+  if (!ed.el) return;
+  if (e.key === 'Escape') return closeEditor();
+  if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'BUTTON') { e.preventDefault(); togglePlay(); }
+}
+
+const clampT = t => Math.max(0, Math.min(ed.dur, t));
+const tx = t => (t - ed.view[0]) / (ed.view[1] - ed.view[0]) * ed.q('.wave').clientWidth;
+const xt = x => ed.view[0] + x / ed.q('.wave').clientWidth * (ed.view[1] - ed.view[0]);
+function setView(a, b) {
+  const span = Math.min(ed.dur, Math.max(0.5, b - a));
+  a = Math.max(0, Math.min(ed.dur - span, a));
+  ed.view = [a, a + span];
+  draw();
+}
+
+// o que sobra depois do corte (onde ficam o fade in e o fade out)
+function keptRange() {
+  const s = ed.sel;
+  if (!s) return [0, ed.dur];
+  if (ed.mode === 'keep') return s;
+  return [s[0] <= 0.02 ? s[1] : 0, s[1] >= ed.dur - 0.02 ? s[0] : ed.dur];
+}
+const isRemoved = t => !!ed.sel && (ed.mode === 'keep' ? t < ed.sel[0] || t > ed.sel[1] : t > ed.sel[0] && t < ed.sel[1]);
+const gainLin = () => ed.q('.norm').checked ? 1 : Math.pow(10, +ed.q('.gain').value / 20);
+function envelope(t) {
+  const [a, b] = keptRange(), fi = +ed.q('.fi').value, fo = +ed.q('.fo').value;
+  let g = 1;
+  if (fi > 0 && t < a + fi) g = Math.min(g, Math.max(0, (t - a) / fi));
+  if (fo > 0 && t > b - fo) g = Math.min(g, Math.max(0, (b - t) / fo));
+  return g;
+}
+
+function syncSel() {
+  const { q, sel } = ed;
+  q('.s0').value = sel ? fmtTime(sel[0], 2) : '—';
+  q('.s1').value = sel ? fmtTime(sel[1], 2) : '—';
+  q('.clr').disabled = !sel;
+  q('[data-z="sel"]').disabled = !sel;
+  const len = sel ? sel[1] - sel[0] : 0;
+  q('.mnote').textContent = !sel ? 'Marque um trecho na onda para cortar.'
+    : ed.mode === 'keep' ? `Fica só o trecho marcado: ${fmtTime(len)}.`
+    : `O trecho marcado some e o resto emenda: fica com ${fmtTime(ed.dur - len)}. Na prévia, ele é pulado.`;
+}
+
+function ensureCtx() {
+  if (ed.ctx) return;
+  try {
+    ed.ctx = new AudioContext();
+    const src = ed.ctx.createMediaElementSource(ed.audio);
+    ed.gainNode = ed.ctx.createGain();
+    src.connect(ed.gainNode).connect(ed.ctx.destination);
+  } catch { ed.ctx = null; ed.gainNode = null; }
+}
+function startAudio() {
+  ensureCtx();
+  ed.ctx?.resume();
+  ed.audio.play().catch(() => {});
+}
+function togglePlay() {
+  if (!ed.peaks) return;
+  if (!ed.audio.paused) return ed.audio.pause();
+  ed.playEnd = null;
+  if (ed.audio.currentTime >= ed.dur - 0.05) ed.audio.currentTime = 0;
+  startAudio();
+}
+function loop() {
+  cancelAnimationFrame(ed.raf);
+  const step = () => {
+    if (!ed.el || !ed.audio) return;
+    const a = ed.audio, t = a.currentTime;
+    if (ed.sel && ed.mode === 'delete' && t >= ed.sel[0] && t < ed.sel[1] - 0.01) a.currentTime = ed.sel[1];
+    if (ed.playEnd != null && t >= ed.playEnd) { a.pause(); ed.playEnd = null; }
+    if (ed.gainNode) ed.gainNode.gain.setTargetAtTime(envelope(t) * gainLin(), ed.ctx.currentTime, 0.015);
+    const [v0, v1] = ed.view;
+    if (t > v1 || t < v0) { const span = v1 - v0; setView(t - span * 0.1, t + span * 0.9); }
+    draw();
+    if (!a.paused) ed.raf = requestAnimationFrame(step);
+  };
+  ed.raf = requestAnimationFrame(step);
+}
+
+function draw() {
+  if (!ed.el || !ed.audio) return;
+  const c = ed.q('.wave canvas'), W = c.clientWidth, H = c.clientHeight, dpr = devicePixelRatio || 1;
+  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  ed.q('.now').textContent = fmtTime(ed.audio.currentTime);
+  if (!ed.peaks || !ed.dur) return;
+  const [v0, v1] = ed.view, P = ed.peaks, N = P.length / 2;
+  const top = 16, mid = top + (H - top) / 2, amp = (H - top) / 2 - 4;
+
+  // régua de tempo
+  const span = v1 - v0, steps = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+  const step = steps.find(s => s / span * W >= 70) || 600;
+  g.font = '10px system-ui, sans-serif'; g.fillStyle = '#7f739a'; g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1;
+  for (let t = Math.ceil(v0 / step) * step; t <= v1; t += step) {
+    const x = Math.round(tx(t)) + 0.5;
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 6); g.stroke();
+    g.fillText(fmtTime(t, step < 1 ? 2 : 0), x + 3, 10);
+  }
+  g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(0, mid, W, 1);
+
+  // a onda: a altura já mostra o efeito dos fades e do volume
+  const grad = g.createLinearGradient(0, 0, W, 0);
+  grad.addColorStop(0, '#ff3d8b'); grad.addColorStop(0.55, '#ffa53b'); grad.addColorStop(1, '#ffd36b');
+  const k = gainLin();
+  for (let x = 0; x < W; x++) {
+    const t0 = v0 + x / W * span, t1 = v0 + (x + 1) / W * span;
+    let i0 = Math.floor(t0 / ed.dur * N), i1 = Math.max(i0 + 1, Math.floor(t1 / ed.dur * N));
+    i0 = Math.max(0, i0); i1 = Math.min(N, i1);
+    let lo = 0, hi = 0;
+    for (let i = i0; i < i1; i++) { if (P[2 * i] < lo) lo = P[2 * i]; if (P[2 * i + 1] > hi) hi = P[2 * i + 1]; }
+    const tm = (t0 + t1) / 2, removed = isRemoved(tm);
+    const m = removed ? 1 : Math.min(1.25, envelope(tm) * k);
+    const y0 = Math.max(top, mid - hi / 128 * amp * m), y1 = Math.min(H, mid - lo / 128 * amp * m);
+    g.fillStyle = removed ? 'rgba(255,255,255,.14)' : grad;
+    g.fillRect(x, y0, 1, Math.max(1, y1 - y0));
+  }
+
+  // trecho marcado
+  if (ed.sel) {
+    const x0 = tx(ed.sel[0]), x1 = tx(ed.sel[1]), del = ed.mode === 'delete';
+    g.fillStyle = del ? 'rgba(255,107,122,.16)' : 'rgba(184,255,92,.08)';
+    g.fillRect(x0, top, x1 - x0, H - top);
+    g.fillStyle = del ? '#ff6b7a' : '#b8ff5c';
+    [x0, x1].forEach(x => { g.fillRect(x - 1, top, 2, H - top); g.fillRect(x - 4, mid - 12, 8, 24); });
+  }
+
+  // agulha (posição de onde está tocando)
+  const px = tx(ed.audio.currentTime);
+  if (px >= 0 && px <= W) { g.fillStyle = '#fff'; g.fillRect(px - 1, 0, 2, H); }
+}
+
+async function saveEdit() {
+  const { q, sel, job } = ed;
+  const body = {
+    start: sel ? sel[0] : 0, end: sel ? sel[1] : ed.dur, mode: sel ? ed.mode : 'keep',
+    fade_in: +q('.fi').value, fade_out: +q('.fo').value,
+    gain: q('.norm').checked ? 0 : +q('.gain').value, normalize: q('.norm').checked,
+  };
+  if (!sel && !body.fade_in && !body.fade_out && !body.gain && !body.normalize)
+    return toast('Nada mudou ainda: marque um trecho ou mexa no fade e no volume.', true);
+  const btn = q('.save');
+  btn.classList.add('busy'); btn.textContent = 'Salvando…';
+  try {
+    const r = await fetch('/api/edit/' + job.id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await r.json();
+    if (!r.ok) throw new Error(res.error);
+    closeEditor();
+    const li = createItem(res.title, res.format);
+    li.dataset.id = res.id;
+    render(li, res);
+    toast('Cópia editada salva: ' + res.file);
+  } catch (e) {
+    toast(e.message || 'Não deu para salvar.', true);
+    btn.classList.remove('busy'); btn.textContent = 'Salvar cópia editada';
+  }
 }
 </script>
 </body>
