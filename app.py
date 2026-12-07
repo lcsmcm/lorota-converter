@@ -887,8 +887,17 @@ def cut_graph(segs, video: bool, audio: bool) -> tuple[str, str, str]:
     return ";".join(pre), ("[vc]null" if video else ""), ("[ac]anull" if audio else "")
 
 
-def _render(new_id: str, args: list, out: Path, tmp: Path, length: float):
+def _render(new_id: str, args: list, out: Path, tmp: Path, length: float, fail: str = "Não deu para salvar a edição.",
+            done: dict | None = None, cleanup: Path | None = None):
     """Roda o ffmpeg em segundo plano, atualizando a porcentagem do item."""
+    try:
+        _render_run(new_id, args, out, tmp, length, fail, done or {})
+    finally:
+        if cleanup:
+            cleanup.unlink(missing_ok=True)
+
+
+def _render_run(new_id, args, out, tmp, length, fail, done):
     flags = subprocess.CREATE_NO_WINDOW if IS_WIN else 0
     try:
         proc = subprocess.Popen([FFMPEG or "ffmpeg", "-hide_banner", "-progress", "pipe:1", "-nostats", *args],
@@ -906,10 +915,10 @@ def _render(new_id: str, args: list, out: Path, tmp: Path, length: float):
             msg = (err_lines[-1].strip() if err_lines else "")[:200]
             raise RuntimeError(msg or "o ffmpeg parou no meio")
         tmp.replace(out)
-        update(new_id, status="pronto", progress=100, path=str(out), size=out.stat().st_size)
+        update(new_id, status="pronto", progress=100, path=str(out), size=out.stat().st_size, **done)
     except Exception as e:  # noqa: BLE001
         tmp.unlink(missing_ok=True)
-        update(new_id, status="erro", error=f"Não deu para salvar a edição. {e}")
+        update(new_id, status="erro", error=f"{fail} {e}")
 
 
 @app.post("/api/edit-video/<job_id>")
@@ -1007,6 +1016,181 @@ def edit_video(job_id):
     threading.Thread(target=_render, args=(new_id, args, out, tmp, length), daemon=True).start()
     return jsonify(new)
 
+
+# ---------- arquivos do computador ----------
+# MP3, WAV e os vídeos que o app já edita entram direto. Os outros formatos viram uma cópia
+# que o editor entende: sem perdas vira WAV 24-bit, áudio comprimido vira MP3 320 e vídeo vira MP4.
+IMPORT_NATIVE = {"mp3", "wav", *VIDEO_FORMATS}
+IMPORT_CONVERT = {"flac": "wav", "aiff": "wav", "aif": "wav", "m4a": "mp3", "aac": "mp3", "ogg": "mp3", "oga": "mp3",
+                  "opus": "mp3", "wma": "mp3", "m4v": "mp4", "wmv": "mp4", "flv": "mp4", "3gp": "mp4", "mpg": "mp4",
+                  "mpeg": "mp4", "ts": "mp4", "mts": "mp4", "m2ts": "mp4", "vob": "mp4"}
+IMPORT_EXTS = IMPORT_NATIVE | set(IMPORT_CONVERT)
+IMPORT_TMP = DOWNLOADS / "_import"
+shutil.rmtree(IMPORT_TMP, ignore_errors=True)  # envios que ficaram pela metade
+_cover_cache: dict = {}
+
+
+def probe(path: Path) -> dict:
+    """Lê do cabeçalho: duração, o que o arquivo tem (som, imagem, capa), codecs e as etiquetas."""
+    err = run_ffmpeg(["-i", str(path)], capture_output=True, text=True, errors="ignore").stderr
+    m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", err)
+    streams = [ln for ln in err.splitlines() if ln.strip().startswith("Stream #")]
+    audio = next((ln for ln in streams if "Audio:" in ln), "")
+    video = next((ln for ln in streams if "Video:" in ln and "attached pic" not in ln), "")
+    tags = {}
+    for key, val in re.findall(r"^ {4}(title|artist|album_artist)\s*: (.+)$", err, re.M):
+        tags.setdefault(key, val.strip())
+    br = re.search(r"(\d+) kb/s", audio)
+    return {"duration": int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0.0,
+            "audio": audio, "video": video, "cover": any("attached pic" in ln for ln in streams),
+            "tags": tags, "kbps": int(br[1]) if br else 0}
+
+
+def clean_name(name: str) -> str:
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", Path(name).name).strip(" .")
+    return name or "arquivo"
+
+
+def import_file(src: Path, temp: bool = False, name: str = "") -> dict:
+    """Coloca um arquivo do computador na lista. Se o formato já é editável, usa o próprio
+    arquivo, no lugar onde ele está; senão, converte uma cópia para a pasta escolhida."""
+    name = name or src.name  # nome original (o envio fica guardado com outro nome até converter)
+    stem, ext = Path(name).stem, src.suffix.lower().lstrip(".")
+    if ext not in IMPORT_EXTS:
+        raise ValueError(f"{name}: formato não suportado.")
+    info = probe(src)
+    target = IMPORT_CONVERT.get(ext, ext)
+    is_video = target in VIDEO_FORMATS
+    if not info["audio"] and not (is_video and info["video"]):
+        raise ValueError(f"{name}: não tem som nem imagem que dê para abrir.")
+    if is_video and not info["video"]:
+        target, is_video = "mp3", False  # "vídeo" que só tem som (ex.: .m4v de áudio)
+    job_id = uuid.uuid4().hex[:10]
+    has_pic = info["cover"] or bool(info["video"])
+    job = {"id": job_id, "url": "", "status": "pronto", "progress": 100,
+           "title": info["tags"].get("title") or stem,
+           "uploader": info["tags"].get("artist") or info["tags"].get("album_artist") or "Do computador",
+           "format": target, "quality": "", "res": "", "created": time.time(), "downloaded": True,
+           "file": src.name, "path": str(src), "size": src.stat().st_size, "imported": True}
+    if target == "mp3":
+        job["quality"] = str(min([128, 192, 256, 320], key=lambda q: abs(q - (info["kbps"] or 320))))
+    thumb = {"thumbnail": f"/api/cover/{job_id}"} if has_pic else {}
+
+    if ext == target:
+        job.update(thumb)
+        with lock:
+            jobs[job_id] = job
+        save_jobs()
+        return job
+
+    # formato que o editor não abre: converte uma cópia em segundo plano
+    folder = save_dir()
+    out = folder / unique_name(f"{stem}.{target}", set(), folder)
+    tmp = folder / f".{out.stem}.importando{out.suffix}"
+    args = ["-y", "-v", "error", "-i", str(src)]
+    if target == "wav":
+        args += ["-map", "0:a:0", "-c:a", "pcm_s24le", "-map_metadata", "0"]
+    elif target == "mp3":
+        if info["cover"] and not info["video"]:
+            args += ["-map", "0:v:0", "-c:v", "mjpeg", "-disposition:v:0", "attached_pic"]
+        args += ["-map", "0:a:0", "-c:a", "libmp3lame", "-b:a", "320k", "-map_metadata", "0", "-id3v2_version", "3"]
+        job["quality"] = "320"
+    else:
+        vcopy = re.search(r"Video: h264\b", info["video"]) is not None
+        args += ["-map", "0:v:0", "-map", "0:a:0?",
+                 *(["-c:v", "copy"] if vcopy else ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"]),
+                 *(["-c:a", "copy"] if re.search(r"Audio: (aac|mp3)\b", info["audio"]) else ["-c:a", "aac", "-b:a", "192k"]),
+                 "-movflags", "+faststart"]
+    args.append(str(tmp))
+    job.update(status="convertendo", progress=0, file=out.name, path=str(out), size=0)
+    with lock:
+        jobs[job_id] = job
+    threading.Thread(target=_render, args=(job_id, args, out, tmp, info["duration"]),
+                     kwargs={"fail": "Não deu para converter o arquivo.", "done": thumb, "cleanup": src if temp else None},
+                     daemon=True).start()
+    return dict(job)
+
+
+def import_guard():
+    # o cabeçalho próprio obriga o navegador a pedir licença antes (CORS): um site qualquer
+    # aberto no navegador não consegue mandar arquivos para o Lorota sozinho
+    return request.headers.get("X-Lorota") == "1"
+
+
+@app.post("/api/import")
+def import_upload():
+    """Recebe arquivos enviados pela página (arrastados ou escolhidos) e guarda na pasta escolhida."""
+    if not import_guard():
+        return jsonify(error="Pedido inválido"), 403
+    files = request.files.getlist("files")
+    if not files:
+        return jsonify(error="Nenhum arquivo recebido."), 400
+    folder = save_dir()
+    out, errors = [], []
+    for f in files:
+        name = clean_name(f.filename or "arquivo")
+        ext = Path(name).suffix.lower().lstrip(".")
+        if ext not in IMPORT_EXTS:
+            errors.append(f"{name}: formato não suportado.")
+            continue
+        native = ext in IMPORT_NATIVE
+        if native:
+            dest = folder / unique_name(name, set(), folder)
+        else:
+            IMPORT_TMP.mkdir(parents=True, exist_ok=True)
+            dest = IMPORT_TMP / f"{uuid.uuid4().hex[:8]}_{name}"
+        f.save(dest)
+        try:
+            out.append(import_file(dest, temp=not native, name=name))
+        except ValueError as e:
+            dest.unlink(missing_ok=True)
+            errors.append(str(e))
+    return jsonify(jobs=out, errors=errors), (200 if out else 400)
+
+
+@app.post("/api/import-path")
+def import_paths():
+    """Na janela do app: usa os arquivos onde eles já estão, sem copiar."""
+    if not import_guard() or not request.is_json:
+        return jsonify(error="Pedido inválido"), 403
+    out, errors = [], []
+    for raw in (request.get_json().get("paths") or [])[:200]:
+        p = Path(str(raw))
+        if not p.is_file():
+            errors.append(f"{p.name}: arquivo não encontrado.")
+            continue
+        with lock:
+            same = next((j for j in jobs.values() if j.get("imported") and j.get("path") and Path(j["path"]) == p), None)
+        if same:  # já está na lista
+            out.append(same)
+            continue
+        try:
+            out.append(import_file(p))
+        except ValueError as e:
+            errors.append(str(e))
+    return jsonify(jobs=out, errors=errors), (200 if out else 400)
+
+
+@app.get("/api/cover/<job_id>")
+def cover(job_id):
+    """Capa da música (a imagem guardada no arquivo) ou um quadro do vídeo."""
+    job = editable_job(job_id)
+    if not job:
+        return jsonify(error="Arquivo não disponível"), 404
+    src = job_path(job)
+    key = (job_id, str(src))
+    if key not in _cover_cache:
+        info = probe(src)
+        seek = ["-ss", f"{info['duration'] * 0.1:.2f}"] if info["video"] else []
+        r = run_ffmpeg(["-v", "error", *seek, "-i", str(src), "-map", "0:v:0", "-frames:v", "1", "-vf", "scale=-2:160",
+                        "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "-"], capture_output=True)
+        if len(_cover_cache) > 300:
+            _cover_cache.clear()
+        _cover_cache[key] = r.stdout if r.returncode == 0 else b""
+    data = _cover_cache[key]
+    if not data:
+        return jsonify(error="Sem capa"), 404
+    return app.response_class(data, mimetype="image/jpeg", headers={"Cache-Control": "max-age=86400"})
 
 # ---------- DJ ----------
 BPM_RATE, BPM_FPS = 8000, 100  # som reduzido só para achar as batidas; 100 quadros por segundo
@@ -1192,6 +1376,26 @@ class WindowApi:
         settings["last_folder"] = folder
         save_settings(settings)
         return folder
+
+    def choose_files(self):
+        """Abre a janela do sistema pra escolher músicas ou vídeos. Devolve a lista de caminhos."""
+        import webview
+
+        settings = load_settings()
+        start = settings.get("last_import")
+        if not start or not Path(start).is_dir():
+            start = str(Path.home() / ("Music" if (Path.home() / "Music").is_dir() else ""))
+        open_dialog = getattr(getattr(webview, "FileDialog", None), "OPEN", None) or webview.OPEN_DIALOG
+        pattern = ";".join(f"*.{e}" for e in sorted(IMPORT_EXTS))
+        result = self._window.create_file_dialog(open_dialog, directory=start, allow_multiple=True,
+                                                 file_types=(f"Músicas e vídeos ({pattern})", "Todos os arquivos (*.*)"))
+        if not result:
+            return []
+        paths = [str(x) for x in (result if isinstance(result, (list, tuple)) else [result])]
+        settings = load_settings()
+        settings["last_import"] = str(Path(paths[0]).parent)
+        save_settings(settings)
+        return paths
 
 
 APP_ID = "LorotaCorp.LorotaConverter"

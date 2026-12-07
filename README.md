@@ -31,6 +31,10 @@
   - **fade in**, **fade out**, **volume** e **normalizar** (pico em -0,3 dB, sem estourar);
   - **Ouvir como vai ficar** toca a prévia do corte, com os fades e o volume;
   - salva uma **cópia** ("Música (editado).mp3") na mesma pasta, mantendo capa, título e qualidade. O original não muda.
+- **Arquivos do computador**: no Estúdio, clique em **📂 Abrir arquivo do computador** (ou arraste músicas e vídeos para a janela) para editar o que você já tem. Também dá para soltar uma música direto num deck do DJ.
+  - MP3, WAV, MP4, MOV, MKV, WEBM e AVI abrem direto. Na janela do app, o arquivo é usado onde ele está, sem cópia, e a edição é salva ao lado dele.
+  - FLAC e AIFF viram WAV 24-bit; M4A, AAC, OGG, OPUS e WMA viram MP3 320; WMV, FLV, M4V, 3GP, MPG e TS viram MP4. A cópia convertida vai para a pasta escolhida, e o original não muda.
+  - Título, artista e capa são lidos do próprio arquivo.
 - **Editor de vídeo** (no Estúdio, escolhendo **Vídeo**, ou no **✂️ Editar** de um vídeo da lista):
   - player do vídeo e linha do tempo com miniaturas e a onda do som;
   - **manter** ou **apagar** um trecho, com **corte rápido** opcional (sem recodificar, na hora);
