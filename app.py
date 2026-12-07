@@ -630,7 +630,7 @@ def audio_peaks(path: Path, n: int) -> dict:
     flags = subprocess.CREATE_NO_WINDOW if IS_WIN else 0
     proc = subprocess.Popen(
         [FFMPEG or "ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(PEAK_RATE), "-f", "s16le", "-"],
-        stdout=subprocess.PIPE, creationflags=flags)
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=flags)
     peaks, total, rest = [], 0, b""
     size = bucket * 2
     while True:
@@ -649,6 +649,8 @@ def audio_peaks(path: Path, n: int) -> dict:
         peaks += (min(a) >> 8, max(a) >> 8)
         total += len(a)
     proc.wait()
+    if not total:
+        return {"duration": round(est, 3), "peaks": []}
     return {"duration": round(total / PEAK_RATE, 3), "peaks": peaks}
 
 
@@ -766,6 +768,242 @@ def edit_audio(job_id):
     with lock:
         jobs[new_id] = new
     save_jobs()
+    return jsonify(new)
+
+
+# ---------- editor de vídeo ----------
+_thumb_cache: dict = {}
+_proxy_lock = threading.Lock()
+PROXY_DIR = DOWNLOADS / "_previa"
+shutil.rmtree(PROXY_DIR, ignore_errors=True)  # prévias de vezes anteriores
+
+# codificadores de cada formato de vídeo (quando precisa recodificar)
+VIDEO_CODECS = {
+    "mp4": ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"],
+    "mov": ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"],
+    "mkv": ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-b:a", "192k"],
+    "webm": ["-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0", "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1",
+             "-c:a", "libopus", "-b:a", "160k"],
+    "avi": ["-c:v", "mpeg4", "-q:v", "2", "-c:a", "libmp3lame", "-b:a", "192k"],
+}
+ASPECTS = {"9:16": "crop='min(iw,ih*9/16)':'min(ih,iw*16/9)'", "1:1": "crop='min(iw,ih)':'min(iw,ih)'"}
+ROTATIONS = {90: "transpose=1", 180: "transpose=1,transpose=1", 270: "transpose=2"}
+
+
+def media_info(path: Path) -> dict:
+    err = run_ffmpeg(["-i", str(path)], capture_output=True, text=True, errors="ignore").stderr
+    m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", err)
+    dur = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0.0
+    streams = [l for l in err.splitlines() if l.strip().startswith("Stream #")]
+    return {
+        "duration": dur,
+        "has_audio": any("Audio:" in l for l in streams),
+        "has_video": any("Video:" in l and "attached pic" not in l for l in streams),
+    }
+
+
+@app.get("/api/thumb/<job_id>/<int:i>")
+def thumb(job_id, i):
+    """Miniatura i (de n) do vídeo, para a linha do tempo."""
+    job = editable_job(job_id)
+    if not job:
+        return jsonify(error="Arquivo não disponível"), 404
+    n = min(max(int(request.args.get("n", 16)), 1), 60)
+    key = (job_id, i, n)
+    if key not in _thumb_cache:
+        src = job_path(job)
+        dur = max(media_duration(src), 0.1)
+        t = (min(i, n - 1) + 0.5) * dur / n
+        out = run_ffmpeg(["-v", "error", "-ss", f"{t:.3f}", "-i", str(src), "-map", "0:v:0", "-frames:v", "1",
+                          "-vf", "scale=-2:90", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "5", "-"],
+                         capture_output=True).stdout
+        if len(_thumb_cache) > 400:
+            _thumb_cache.clear()
+        _thumb_cache[key] = out
+    data = _thumb_cache[key]
+    if not data:
+        return jsonify(error="Sem imagem"), 404
+    return app.response_class(data, mimetype="image/jpeg")
+
+
+@app.get("/api/proxy/<job_id>")
+def proxy(job_id):
+    """Prévia leve em MP4 para vídeos que a janela não consegue tocar direto (AVI, alguns MKV/WEBM)."""
+    job = editable_job(job_id)
+    if not job:
+        return jsonify(error="Arquivo não disponível"), 404
+    out = PROXY_DIR / f"{job_id}.mp4"
+    with _proxy_lock:
+        if not out.exists():
+            PROXY_DIR.mkdir(parents=True, exist_ok=True)
+            tmp = PROXY_DIR / f"{job_id}.tmp.mp4"
+            r = run_ffmpeg(["-y", "-v", "error", "-i", str(job_path(job)), "-map", "0:v:0", "-map", "0:a:0?",
+                            "-vf", "scale=-2:'min(480,ih)':flags=fast_bilinear,format=yuv420p",
+                            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-c:a", "aac", "-b:a", "128k",
+                            "-movflags", "+faststart", str(tmp)], capture_output=True)
+            if r.returncode != 0 or not tmp.exists():
+                tmp.unlink(missing_ok=True)
+                return jsonify(error="Não deu para preparar a prévia."), 500
+            tmp.replace(out)
+    return send_file(out, conditional=True, mimetype="video/mp4")
+
+
+def kept_segments(dur: float, start: float, end: float, mode: str) -> list[tuple[float, float]]:
+    """Pedaços do arquivo que ficam depois do corte."""
+    start, end = max(0.0, min(start, dur)), max(0.0, min(end, dur))
+    if end < start:
+        start, end = end, start
+    if end - start < 0.05:
+        return [(0.0, dur)]
+    if mode == "keep":
+        return [(start, end)]
+    segs = [(a, b) for a, b in ((0.0, start), (end, dur)) if b - a > 0.02]
+    if not segs:
+        raise ValueError("Não dá para apagar o vídeo inteiro.")
+    return segs
+
+
+def cut_graph(segs, video: bool, audio: bool) -> tuple[str, str, str]:
+    """Filtro de corte. Devolve (filtros iniciais, cadeia do vídeo, cadeia do áudio)."""
+    if len(segs) == 1:
+        a, b = segs[0]
+        v = f"[0:v:0]trim=start={a:.4f}:end={b:.4f},setpts=PTS-STARTPTS" if video else ""
+        au = f"[0:a:0]atrim=start={a:.4f}:end={b:.4f},asetpts=PTS-STARTPTS" if audio else ""
+        return "", v, au
+    n, pre, ins = len(segs), [], ""
+    if video:
+        pre.append(f"[0:v:0]split={n}" + "".join(f"[v{i}]" for i in range(n)))
+    if audio:
+        pre.append(f"[0:a:0]asplit={n}" + "".join(f"[a{i}]" for i in range(n)))
+    for i, (a, b) in enumerate(segs):
+        if video:
+            pre.append(f"[v{i}]trim=start={a:.4f}:end={b:.4f},setpts=PTS-STARTPTS[vs{i}]")
+            ins += f"[vs{i}]"
+        if audio:
+            pre.append(f"[a{i}]atrim=start={a:.4f}:end={b:.4f},asetpts=PTS-STARTPTS[as{i}]")
+            ins += f"[as{i}]"
+    pre.append(f"{ins}concat=n={n}:v={int(video)}:a={int(audio)}" + ("[vc]" if video else "") + ("[ac]" if audio else ""))
+    return ";".join(pre), ("[vc]null" if video else ""), ("[ac]anull" if audio else "")
+
+
+def _render(new_id: str, args: list, out: Path, tmp: Path, length: float):
+    """Roda o ffmpeg em segundo plano, atualizando a porcentagem do item."""
+    flags = subprocess.CREATE_NO_WINDOW if IS_WIN else 0
+    try:
+        proc = subprocess.Popen([FFMPEG or "ffmpeg", "-hide_banner", "-progress", "pipe:1", "-nostats", *args],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="ignore",
+                                creationflags=flags)
+        err_lines: list = []
+        threading.Thread(target=lambda: err_lines.extend(proc.stderr), daemon=True).start()
+        last = 0.0
+        for line in proc.stdout:
+            if line.startswith("out_time_us=") and line[12:].strip().isdigit() and time.time() - last > 0.4:
+                last = time.time()
+                update(new_id, progress=max(1, min(99, int(int(line[12:]) / 1e6 / max(length, 0.1) * 100))))
+        proc.wait()
+        if proc.returncode != 0 or not tmp.exists():
+            msg = (err_lines[-1].strip() if err_lines else "")[:200]
+            raise RuntimeError(msg or "o ffmpeg parou no meio")
+        tmp.replace(out)
+        update(new_id, status="pronto", progress=100, path=str(out), size=out.stat().st_size)
+    except Exception as e:  # noqa: BLE001
+        tmp.unlink(missing_ok=True)
+        update(new_id, status="erro", error=f"Não deu para salvar a edição. {e}")
+
+
+@app.post("/api/edit-video/<job_id>")
+def edit_video(job_id):
+    """Salva uma cópia editada do vídeo (ou só o áudio do trecho em MP3). Roda em segundo plano."""
+    job = editable_job(job_id)
+    if not job:
+        return jsonify(error="Arquivo não disponível"), 404
+    fmt = job.get("format", "mp4")
+    if fmt not in VIDEO_FORMATS:
+        return jsonify(error="O editor de vídeo funciona com MP4, MOV, MKV, WEBM e AVI."), 400
+    data = request.get_json(force=True)
+    src = job_path(job)
+    info = media_info(src)
+    dur = info["duration"]
+    audio_only = bool(data.get("audio_only"))
+    try:
+        segs = kept_segments(dur, float(data.get("start") or 0), float(data.get("end") or dur), data.get("mode", "keep"))
+        fade_in, fade_out = float(data.get("fade_in") or 0), float(data.get("fade_out") or 0)
+        gain = max(-24.0, min(24.0, float(data.get("gain") or 0)))
+        rotate = int(data.get("rotate") or 0) % 360
+    except ValueError as e:
+        return jsonify(error=str(e) if "vídeo" in str(e) else "Valores de edição inválidos."), 400
+    aspect = data.get("aspect") if data.get("aspect") in ASPECTS else "orig"
+    mute, normalize = bool(data.get("mute")), bool(data.get("normalize"))
+    has_audio = info["has_audio"] and not (mute and not audio_only)
+    if audio_only and not info["has_audio"]:
+        return jsonify(error="Este vídeo não tem som."), 400
+    length = sum(b - a for a, b in segs)
+    fade_in, fade_out = min(max(fade_in, 0), length / 2), min(max(fade_out, 0), length / 2)
+
+    folder = src.parent
+    if audio_only:
+        out = folder / unique_name(f"{src.stem} (trecho).mp3", set(), folder)
+    else:
+        out = folder / unique_name(f"{src.stem} (editado){src.suffix}", set(), folder)
+    tmp = folder / f".{out.stem}.editando{out.suffix}"
+
+    simple = (len(segs) == 1 and rotate == 0 and aspect == "orig" and not fade_in and not fade_out
+              and not gain and not normalize)
+    if data.get("fast") and simple and not audio_only:
+        # corte rápido: copia sem recodificar (corta no quadro-chave mais próximo)
+        a, b = segs[0]
+        args = ["-y", "-v", "error", "-ss", f"{a:.3f}", "-to", f"{b:.3f}", "-i", str(src), "-map", "0:v:0"]
+        args += ["-an"] if mute else ["-map", "0:a:0?"]
+        args += ["-c", "copy", "-avoid_negative_ts", "make_zero", "-map_metadata", "0", str(tmp)]
+    else:
+        pre, vchain, achain = cut_graph(segs, video=not audio_only, audio=has_audio)
+        if vchain:
+            if rotate in ROTATIONS:
+                vchain += "," + ROTATIONS[rotate]
+            if aspect in ASPECTS:
+                vchain += "," + ASPECTS[aspect]
+            vchain += ",scale=trunc(iw/2)*2:trunc(ih/2)*2"
+            if fade_in:
+                vchain += f",fade=t=in:st=0:d={fade_in:.3f}"
+            if fade_out:
+                vchain += f",fade=t=out:st={length - fade_out:.4f}:d={fade_out:.3f}"
+            vchain += ",format=yuv420p[vout]"
+        if achain:
+            if fade_in:
+                achain += f",afade=t=in:st=0:d={fade_in:.3f}"
+            if fade_out:
+                achain += f",afade=t=out:st={length - fade_out:.4f}:d={fade_out:.3f}"
+            if normalize:
+                # mede o pico do som já cortado e ajusta para ficar em -0,3 dB
+                apre, _, ameas = cut_graph(segs, video=False, audio=True)
+                graph = ";".join(x for x in (apre, ameas + ",volumedetect") if x)
+                err = run_ffmpeg(["-i", str(src), "-filter_complex", graph, "-f", "null", "-"],
+                                 capture_output=True, text=True, errors="ignore").stderr
+                m = re.search(r"max_volume: (-?[\d.]+) dB", err)
+                gain = -0.3 - float(m[1]) if m else 0.0
+            if abs(gain) >= 0.05:
+                achain += f",volume={gain:.2f}dB"
+            achain += "[aout]"
+        graph = ";".join(x for x in (pre, vchain, achain) if x)
+        args = ["-y", "-v", "error", "-i", str(src), "-filter_complex", graph]
+        if vchain:
+            args += ["-map", "[vout]"]
+        if achain:
+            args += ["-map", "[aout]"]
+        if audio_only:
+            args += ["-c:a", "libmp3lame", "-b:a", "320k", "-id3v2_version", "3", "-map_metadata", "0"]
+        else:
+            args += VIDEO_CODECS[fmt] + ["-map_metadata", "0"]
+        args.append(str(tmp))
+
+    new_id = uuid.uuid4().hex[:10]
+    new = {**job, "id": new_id, "file": out.name, "path": str(out), "size": 0, "status": "editando", "progress": 0,
+           "title": f"{job.get('title') or src.stem} ({'trecho' if audio_only else 'editado'})",
+           "format": "mp3" if audio_only else fmt, "quality": "320" if audio_only else job.get("quality"),
+           "created": time.time(), "downloaded": False, "edited_from": job_id, "error": None}
+    with lock:
+        jobs[new_id] = new
+    threading.Thread(target=_render, args=(new_id, args, out, tmp, length), daemon=True).start()
     return jsonify(new)
 
 def free_port() -> int:

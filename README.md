@@ -31,6 +31,13 @@
   - **fade in**, **fade out**, **volume** e **normalizar** (pico em -0,3 dB, sem estourar);
   - **Ouvir como vai ficar** toca a prévia do corte, com os fades e o volume;
   - salva uma **cópia** ("Música (editado).mp3") na mesma pasta, mantendo capa, título e qualidade. O original não muda.
+- **Editor de vídeo** (no Estúdio, escolhendo **Vídeo**, ou no **✂️ Editar** de um vídeo da lista):
+  - player do vídeo e linha do tempo com miniaturas e a onda do som;
+  - **manter** ou **apagar** um trecho, com **corte rápido** opcional (sem recodificar, na hora);
+  - **fade** de entrada e saída na imagem e no som, **volume**, **normalizar** e **tirar o som**;
+  - **girar 90°** e recortar em **vertical 9:16** (Reels, TikTok, Shorts) ou **quadrado 1:1**, com prévia na tela;
+  - **Salvar só o áudio (MP3)** do trecho;
+  - salva uma cópia no mesmo formato (MP4, MOV, MKV, WEBM ou AVI), mostrando a porcentagem. Vídeos que a janela não toca direto (como AVI) ganham uma prévia leve só para editar.
 - **Lista de links + "Baixar tudo"**: cada link começa a converter assim que é colado, até 3 ao mesmo tempo, e os demais esperam a vez. No fim, dá para **baixar tudo** ou **só os selecionados** de uma vez:
   - na janela do app, você escolhe uma pasta e os arquivos são copiados para lá;
   - no navegador, vem tudo num `.zip`.
