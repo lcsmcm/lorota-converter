@@ -1,0 +1,77 @@
+# Gera o Lorota Converter para Mac (chip Apple) num Mac do GitHub.
+# - a cada mudança no app: gera e testa (o zip fica em "Artifacts" na execução)
+# - ao publicar uma release: anexa o "Lorota Converter Mac.zip" nela
+name: App para Mac
+
+on:
+  push:
+    paths: [app.py, "static/**", tools/build_mac.sh, .github/workflows/mac.yml]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-latest  # Apple Silicon (arm64)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Gerar o app
+        run: PYTHON=python bash tools/build_mac.sh
+
+      - name: Testar se o app abre e responde
+        run: |
+          BIN="dist/Lorota Converter.app/Contents/MacOS/Lorota Converter"
+          "$BIN" --browser > app.log 2>&1 &
+          PID=$!
+          PORT=""
+          for i in $(seq 1 60); do
+            PORT=$(lsof -nP -a -p "$PID" -iTCP -sTCP:LISTEN -Fn 2>/dev/null | sed -n 's/^n.*:\([0-9]*\)$/\1/p' | head -1)
+            [ -n "$PORT" ] && break
+            sleep 1
+          done
+          [ -n "$PORT" ] || { echo "O app não abriu"; cat app.log; exit 1; }
+          echo "App respondendo na porta $PORT"
+          curl -fsS "http://127.0.0.1:$PORT/" | grep -q "Lorota"
+          curl -fsS "http://127.0.0.1:$PORT/api/settings"; echo
+          echo "PORT=$PORT" >> "$GITHUB_ENV"
+          echo "APP_PID=$PID" >> "$GITHUB_ENV"
+          ls -la "dist/Lorota Converter.app/Contents/Frameworks/" | grep -E "ffmpeg|ffprobe"
+
+      - name: Testar uma conversão (o YouTube às vezes barra máquinas do GitHub)
+        continue-on-error: true
+        run: |
+          ID=$(curl -fsS -X POST "http://127.0.0.1:$PORT/api/download" -H "Content-Type: application/json" \
+            -d '{"url":"https://www.youtube.com/watch?v=jNQXAC9IVRw","format":"mp3","quality":"192"}' | python -c "import sys,json; print(json.load(sys.stdin)['id'])")
+          for i in $(seq 1 90); do
+            JOB=$(curl -fsS "http://127.0.0.1:$PORT/api/jobs/$ID")
+            STATUS=$(echo "$JOB" | python -c "import sys,json; print(json.load(sys.stdin)['status'])")
+            [ "$STATUS" = "pronto" ] || [ "$STATUS" = "erro" ] && break
+            sleep 2
+          done
+          echo "$JOB"
+          [ "$STATUS" = "pronto" ]
+          ls -la "$HOME/Music/Lorota Converter"
+
+      - name: Fechar o app
+        if: always()
+        run: kill "$APP_PID" 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lorota Converter Mac
+          path: Lorota Converter Mac.zip
+          compression-level: 0
+
+      - name: Anexar na release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" "Lorota Converter Mac.zip" --clobber

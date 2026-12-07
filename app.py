@@ -37,16 +37,40 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
 
-FROZEN = getattr(sys, "frozen", False)  # rodando como .exe (PyInstaller)
+FROZEN = getattr(sys, "frozen", False)  # rodando como .exe/.app (PyInstaller)
+IS_WIN = sys.platform == "win32"
+IS_MAC = sys.platform == "darwin"
 APP_DIR = Path(sys.executable).parent if FROZEN else Path(__file__).parent
 RES_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR))  # onde ficam os arquivos embutidos (static/)
-DOWNLOADS = APP_DIR / "downloads"
-DOWNLOADS.mkdir(exist_ok=True)
+if FROZEN and IS_MAC:
+    # dentro do Lorota Converter.app não dá pra gravar nada: a lista e os temporários
+    # ficam em Application Support e as músicas vão para a pasta Música
+    DOWNLOADS = Path.home() / "Library" / "Application Support" / "Lorota Converter"
+    DEFAULT_SAVE = Path.home() / "Music" / "Lorota Converter"
+else:
+    DOWNLOADS = APP_DIR / "downloads"  # lista, configurações e temporários
+    DEFAULT_SAVE = DOWNLOADS           # pasta padrão dos arquivos prontos
+DOWNLOADS.mkdir(parents=True, exist_ok=True)
 
 BROWSER_MODE = "--browser" in sys.argv  # modo antigo: abre no navegador, porta fixa 5000
 
-# ffmpeg ao lado do .exe tem prioridade; senão, o do PATH
-FFMPEG = str(APP_DIR / "ffmpeg.exe") if (APP_DIR / "ffmpeg.exe").exists() else shutil.which("ffmpeg")
+def find_ffmpeg() -> str | None:
+    """ffmpeg ao lado do .exe (ou dentro do .app) tem prioridade; senão, o do PATH."""
+    exe = "ffmpeg.exe" if IS_WIN else "ffmpeg"
+    for folder in (APP_DIR, RES_DIR):
+        if (folder / exe).exists():
+            return str(folder / exe)
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    # aberto pelo Finder, o app não enxerga o PATH do Terminal (Homebrew)
+    for folder in ("/opt/homebrew/bin", "/usr/local/bin"):
+        if (Path(folder) / "ffmpeg").exists():
+            return str(Path(folder) / "ffmpeg")
+    return None
+
+
+FFMPEG = find_ffmpeg()
 
 VIDEO_FORMATS = {"mp4", "mov", "mkv", "webm", "avi"}
 
@@ -123,11 +147,23 @@ def save_settings(settings: dict):
 
 
 def save_dir() -> Path:
-    """Pasta escolhida pelo usuário; se não existir mais (ex.: pendrive tirado), volta pra downloads."""
+    """Pasta escolhida pelo usuário; se não existir mais (ex.: pendrive tirado), volta pra padrão."""
     folder = load_settings().get("save_folder")
     if folder and Path(folder).is_dir():
         return Path(folder)
-    return DOWNLOADS
+    DEFAULT_SAVE.mkdir(parents=True, exist_ok=True)
+    return DEFAULT_SAVE
+
+
+def show_in_folder(path: Path, select: bool = False):
+    """Abre a pasta no Explorer (Windows) ou no Finder (Mac); com select, marca o arquivo."""
+    if IS_WIN:
+        cmd = ["explorer", "/select,", str(path)] if select else ["explorer", str(path)]
+    elif IS_MAC:
+        cmd = ["open", "-R", str(path)] if select else ["open", str(path)]
+    else:
+        cmd = ["xdg-open", str(path.parent if select else path)]
+    subprocess.Popen(cmd)
 
 
 def update(job_id, **kw):
@@ -238,7 +274,7 @@ def retag_mp3(path: Path, sp: dict):
     cmd += ["-map_metadata", "-1", "-id3v2_version", "3",
             "-metadata", f"title={sp['title']}", "-metadata", f"artist={sp['artist']}",
             "-metadata", f"album={sp['album']}", str(tmp)]
-    flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+    flags = subprocess.CREATE_NO_WINDOW if IS_WIN else 0
     if subprocess.run(cmd, creationflags=flags).returncode == 0:
         tmp.replace(path)
     cover.unlink(missing_ok=True)
@@ -469,7 +505,7 @@ def delete_job(job_id):
 @app.get("/api/settings")
 def get_settings():
     folder = save_dir()
-    return jsonify(save_folder=str(folder), is_default=(folder == DOWNLOADS))
+    return jsonify(save_folder=str(folder), is_default=(folder == DEFAULT_SAVE))
 
 
 @app.post("/api/settings")
@@ -524,7 +560,7 @@ def export_files():
     for j in items:
         shutil.copy2(job_path(j), dest / unique_name(j["file"], used, dest))
     mark_downloaded(items)
-    subprocess.Popen(["explorer", str(dest)])
+    show_in_folder(dest)
     return jsonify(ok=True, count=len(items), dest=str(dest))
 
 
@@ -557,12 +593,12 @@ def get_file(job_id):
 
 @app.post("/api/reveal/<job_id>")
 def reveal(job_id):
-    """Abre o Explorer com o arquivo selecionado (ou a pasta onde os arquivos são salvos)."""
+    """Mostra o arquivo na pasta (ou abre a pasta onde os arquivos são salvos)."""
     job = jobs.get(job_id)
     if job and job.get("status") == "pronto" and job_path(job).exists():
-        subprocess.Popen(["explorer", "/select,", str(job_path(job))])
+        show_in_folder(job_path(job), select=True)
     else:
-        subprocess.Popen(["explorer", str(save_dir())])
+        show_in_folder(save_dir())
     return jsonify(ok=True)
 
 
@@ -572,13 +608,24 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+def lorota_running(port: int) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/settings", timeout=2) as r:
+            return "save_folder" in r.read().decode("utf-8", "ignore")
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def run_browser():
     port = 5000
-    url = f"http://127.0.0.1:{port}"
     with socket.socket() as s:
-        if s.connect_ex(("127.0.0.1", port)) == 0:  # já está rodando
-            webbrowser.open(url)
-            return
+        busy = s.connect_ex(("127.0.0.1", port)) == 0
+    if busy and lorota_running(port):  # já está rodando
+        webbrowser.open(f"http://127.0.0.1:{port}")
+        return
+    if busy:  # porta ocupada por outro programa (no Mac, o AirPlay usa a 5000)
+        port = free_port()
+    url = f"http://127.0.0.1:{port}"
     print(f"Lorota Converter rodando em {url} — feche esta janela para desligar.")
     threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     app.run(host="127.0.0.1", port=port, debug=False)
@@ -596,7 +643,7 @@ class WindowApi:
         self._window = None
 
     def choose_folder(self, start=None):
-        """Abre a janela do Windows pra escolher uma pasta. Devolve o caminho ou None."""
+        """Abre a janela do sistema pra escolher uma pasta. Devolve o caminho ou None."""
         import webview
 
         settings = load_settings()
@@ -620,7 +667,7 @@ ICON_FILE = RES_DIR / "docs" / "icon.ico"
 
 def set_taskbar_identity():
     """Faz o Windows tratar o app como "Lorota Converter", e não como Python, na barra de tarefas."""
-    if sys.platform != "win32":
+    if not IS_WIN:
         return
     try:
         import ctypes
@@ -631,7 +678,7 @@ def set_taskbar_identity():
 
 def set_window_icon(title: str):
     """Troca o ícone da janela (barra de tarefas e Alt+Tab) pelo do Lorota."""
-    if sys.platform != "win32" or not ICON_FILE.exists():
+    if not IS_WIN or not ICON_FILE.exists():
         return None
     import ctypes
     from ctypes import wintypes
@@ -666,7 +713,7 @@ def set_window_icon(title: str):
 
 
 def run_window():
-    import webview  # pywebview: janela nativa usando o Edge WebView2 do Windows
+    import webview  # pywebview: janela nativa (WebView2 no Windows, WebKit no Mac)
 
     set_taskbar_identity()
     port = free_port()

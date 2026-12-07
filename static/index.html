@@ -632,7 +632,7 @@ function render(li, job, restored = false) {
       const a = document.createElement('a');
       a.className = 'dl small';
       if (APP_MODE) {
-        // na janela do app o arquivo já está salvo: o botão mostra ele no Explorer
+        // na janela do app o arquivo já está salvo: o botão mostra ele na pasta (Explorer ou Finder)
         a.href = '#'; a.textContent = 'Abrir'; a.title = 'Mostrar o arquivo na pasta downloads';
         a.addEventListener('click', e => { e.preventDefault(); reveal(job.id); });
       } else {
