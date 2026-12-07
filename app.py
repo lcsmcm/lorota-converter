@@ -155,10 +155,53 @@ def _fetch(url: str) -> bytes:
         return r.read()
 
 
+SPOTIFY_COLLECTION = re.compile(r"https?://open\.spotify\.com/(?:intl-[a-z-]+/)?(playlist|album)/([A-Za-z0-9]+)")
+
+
+def resolve_spotify_link(url: str) -> str:
+    """Links curtos (spotify.link/...) redirecionam pro link completo."""
+    if "spotify.link/" in url:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                return r.geturl()
+        except Exception:  # noqa: BLE001
+            pass
+    return url
+
+
+def spotify_collection(url: str) -> dict | None:
+    """Playlist ou álbum do Spotify -> nome + lista de faixas (lida da página pública de "incorporar").
+
+    Essa página mostra até ~100 faixas; playlists maiores vêm só com as primeiras.
+    """
+    m = SPOTIFY_COLLECTION.search(url)
+    if not m:
+        return None
+    kind, cid = m.groups()
+    page = _fetch(f"https://open.spotify.com/embed/{kind}/{cid}").decode("utf-8", "replace")
+    nd = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', page, re.S)
+    if not nd:
+        raise RuntimeError("Não consegui ler essa playlist do Spotify. Ela é pública?")
+    entity = json.loads(nd.group(1))["props"]["pageProps"]["state"]["data"]["entity"]
+    tracks = []
+    for t in entity.get("trackList") or []:
+        tid = (t.get("uri") or "").rsplit(":", 1)[-1]
+        if not tid or (t.get("entityType") not in (None, "track")):
+            continue
+        artist = (t.get("subtitle") or "").replace("\xa0", " ")
+        tracks.append({"url": f"https://open.spotify.com/track/{tid}",
+                       "title": f"{artist} - {t.get('title')}" if artist else t.get("title") or tid})
+    if not tracks:
+        raise RuntimeError("Essa playlist está vazia ou não pôde ser lida.")
+    name = (entity.get("name") or entity.get("title") or "Playlist").replace("\xa0", " ")
+    return {"kind": "álbum" if kind == "album" else "playlist", "name": name, "tracks": tracks}
+
+
 def spotify_meta(url: str) -> dict:
     m = SPOTIFY_TRACK.search(url)
     if not m:
-        raise RuntimeError("Do Spotify, por enquanto só funcionam links de música (open.spotify.com/track/...).")
+        raise RuntimeError("Do Spotify funcionam links de música, playlist e álbum (não de artista ou podcast).")
     page = _fetch(f"https://open.spotify.com/track/{m.group(1)}").decode("utf-8", "replace")
 
     def meta(prop):
@@ -361,12 +404,28 @@ def start_download():
         res = "1080"
     if not url.startswith(("http://", "https://")):
         return jsonify(error="Cole um link válido (http/https)."), 400
+
+    # Playlist/álbum do Spotify: vira um item por música
+    url = resolve_spotify_link(url)
+    try:
+        coll = spotify_collection(url)
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=str(e) if isinstance(e, RuntimeError) else "Não consegui abrir essa playlist do Spotify."), 400
+    if coll:
+        created = [new_job(t["url"], quality, fmt, res, title=t["title"]) for t in coll["tracks"]]
+        return jsonify(playlist=coll["name"], kind=coll["kind"], jobs=created)
+
+    return jsonify(new_job(url, quality, fmt, res))
+
+
+def new_job(url: str, quality: str, fmt: str, res: str, title: str | None = None) -> dict:
     job_id = uuid.uuid4().hex[:10]
     with lock:
-        jobs[job_id] = {"id": job_id, "url": url, "status": "na fila", "progress": 0, "title": url,
+        jobs[job_id] = {"id": job_id, "url": url, "status": "na fila", "progress": 0, "title": title or url,
                         "format": fmt, "quality": quality, "res": res, "created": time.time(), "downloaded": False}
+        job = dict(jobs[job_id])
     threading.Thread(target=run_job, args=(job_id, url, quality, fmt, res), daemon=True).start()
-    return jsonify(jobs[job_id])
+    return job
 
 
 @app.post("/api/retry/<job_id>")

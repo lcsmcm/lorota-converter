@@ -291,7 +291,7 @@
       <button type="button" class="chg" id="chgDir">Trocar pasta</button>
       <button type="button" class="chg reset" id="resetDir" hidden title="Voltar para a pasta downloads do app">Padrão</button>
     </div>
-    <p class="hint">Vai colando links: cada um <b>já começa a converter</b> e cai direto na pasta acima. No fim, dá pra <b>Baixar tudo</b> (ou só os escolhidos) e mandar uma cópia pra outro lugar.</p>
+    <p class="hint">Vai colando links (dá até <b>playlist e álbum do Spotify</b>): cada um <b>já começa a converter</b> e cai direto na pasta acima. No fim, dá pra <b>Baixar tudo</b> (ou só os escolhidos) e mandar uma cópia pra outro lugar.</p>
   </section>
 
   <div class="toolbar" id="toolbar" hidden>
@@ -427,14 +427,29 @@ function createItem(title, fmt) {
   return li;
 }
 
+const isSpotifyCollection = u => /spotify\.com\/(intl-[a-z-]+\/)?(playlist|album)\/|spotify\.link\//.test(u);
+
 async function start(url) {
   const fmt = outFormat();
   const li = createItem(url, fmt);
+  if (isSpotifyCollection(url)) setMeta(li, fmt, 'lendo a playlist do Spotify…');
   try {
     const r = await fetch('/api/download', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url, quality: state.quality, format: fmt, res: state.res }) });
     const job = await r.json();
     if (!r.ok) return render(li, { status: 'erro', error: job.error, title: url, format: fmt });
+    if (job.jobs) {
+      // playlist/álbum: o item provisório dá lugar a um item por música, na ordem da playlist
+      li.remove();
+      [...job.jobs].reverse().forEach(j => {
+        const it = createItem(j.title, fmt);
+        it.dataset.id = j.id;
+        poll(it, j.id, fmt);
+      });
+      toast(`${job.kind === 'álbum' ? 'Álbum' : 'Playlist'} “${job.playlist}”: ${job.jobs.length} música${job.jobs.length === 1 ? '' : 's'} na lista`);
+      refreshBar();
+      return;
+    }
     li.dataset.id = job.id;
     poll(li, job.id, fmt);
   } catch { render(li, { status: 'erro', error: 'Servidor desligado? Abra o iniciar.bat.', title: url, format: fmt }); }
