@@ -24,7 +24,7 @@
   - Dá preferência a H.264 + AAC, que abrem em qualquer player. MP4, MOV e MKV saem sem recodificar, então não perdem qualidade.
 - **Você escolhe onde salvar**: em "📂 Salvar em", clique em **Trocar pasta** e os arquivos prontos vão direto para lá, sem sobrescrever nada que já exista. O botão **Padrão** volta para a pasta `downloads` do app.
 - **Links do Spotify**: o áudio do Spotify é protegido, então o app lê o nome, o artista, o álbum e a capa da página pública da música, acha a mesma faixa no YouTube e grava os dados e a capa do Spotify no MP3. Funciona com links de **música**, **playlist** e **álbum**. Uma playlist ou um álbum viram um item por música na lista; a lista de faixas vem da página pública de "incorporar" do Spotify, que mostra até cerca de 100 faixas.
-- **Duas abas**: **⬇️ Converter**, para baixar vários links de uma vez, e **🎛️ Estúdio**, para editar.
+- **Três abas**: **⬇️ Converter**, para baixar vários links de uma vez, **🎛️ Estúdio**, para editar, e **🎧 DJ**, para mixar.
 - **Estúdio com editor de áudio**: cole o link, escolha MP3 ou WAV, e o app converte e já abre a mesa de edição. Também dá para abrir uma música que já está na lista (ou clicar em **✂️ Editar** num item da aba Converter). O editor:
   - mostra a onda da música, com zoom pela rodinha do mouse, e toca a partir de qualquer ponto;
   - arraste na onda para marcar um trecho e escolha **manter só o trecho** ou **apagar o trecho**;
@@ -38,6 +38,15 @@
   - **girar 90°** e recortar em **vertical 9:16** (Reels, TikTok, Shorts) ou **quadrado 1:1**, com prévia na tela;
   - **Salvar só o áudio (MP3)** do trecho;
   - salva uma cópia no mesmo formato (MP4, MOV, MKV, WEBM ou AVI), mostrando a porcentagem. Vídeos que a janela não toca direto (como AVI) ganham uma prévia leve só para editar.
+- **Aba 🎧 DJ**: dois decks e um mixer para mixar as músicas da lista, ao vivo:
+  - **BPM e grade de batidas** descobertos sozinhos (sem bibliotecas extras), com **TAP**, **×2** e **÷2** para acertar na mão;
+  - **SYNC**: acerta o tempo e encaixa a batida no outro deck;
+  - onda de perto com a grade de batidas (arraste para mexer na música) e visão geral da faixa;
+  - **CUE**, **4 hot cues** (ficam salvos por música), **loops** de ½ a 16 batidas e botões para adiantar/atrasar;
+  - controle de **tempo** (±8, 16 ou 50%) com **trava de tom** (KEY);
+  - **EQ de 3 bandas** com kill, **filtro** (abafa ou afina), volume por canal com medidor, **crossfader** e master com limitador;
+  - **Gravar mix**: grava o que sai do mixer e salva em MP3 320 na pasta e na lista;
+  - biblioteca com busca, BPM de cada música e um campo para colar links (música, playlist ou álbum), que viram MP3 320.
 - **Lista de links + "Baixar tudo"**: cada link começa a converter assim que é colado, até 3 ao mesmo tempo, e os demais esperam a vez. No fim, dá para **baixar tudo** ou **só os selecionados** de uma vez:
   - na janela do app, você escolhe uma pasta e os arquivos são copiados para lá;
   - no navegador, vem tudo num `.zip`.

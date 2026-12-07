@@ -680,7 +680,8 @@ def peaks(job_id):
     path = job_path(job)
     key = (job_id, path.stat().st_mtime, n)
     if key not in _peaks_cache:
-        _peaks_cache.clear()  # guarda só a onda da última música aberta
+        while len(_peaks_cache) >= 4:  # guarda só as últimas ondas (os dois decks do DJ + o editor)
+            _peaks_cache.pop(next(iter(_peaks_cache)))
         _peaks_cache[key] = audio_peaks(path, n)
     return jsonify(_peaks_cache[key])
 
@@ -1005,6 +1006,134 @@ def edit_video(job_id):
         jobs[new_id] = new
     threading.Thread(target=_render, args=(new_id, args, out, tmp, length), daemon=True).start()
     return jsonify(new)
+
+
+# ---------- DJ ----------
+BPM_RATE, BPM_FPS = 8000, 100  # som reduzido só para achar as batidas; 100 quadros por segundo
+
+
+def detect_bpm(path: Path) -> dict:
+    """Acha o BPM e onde cai a primeira batida (grade de batidas), sem bibliotecas extras."""
+    import math
+    from array import array
+    from operator import mul
+
+    flags = subprocess.CREATE_NO_WINDOW if IS_WIN else 0
+    raw = subprocess.run(
+        [FFMPEG or "ffmpeg", "-v", "error", "-t", "420", "-i", str(path), "-ac", "1", "-ar", str(BPM_RATE),
+         "-af", "highpass=f=30,lowpass=f=4000", "-f", "s16le", "-"],
+        capture_output=True, creationflags=flags).stdout
+    a = array("h")
+    a.frombytes(raw[: len(raw) // 2 * 2])
+    hop = BPM_RATE // BPM_FPS
+    n = len(a) // hop
+    if n < BPM_FPS * 8:  # menos de 8 segundos: não dá pra medir direito
+        return {"bpm": 0, "beat": 0}
+    # força de cada pedacinho (em escala de log, que segue melhor o ouvido) e quanto ela sobe
+    env = [math.log1p(max(a[i * hop:(i + 1) * hop]) - min(a[i * hop:(i + 1) * hop])) for i in range(n)]
+    onset = [0.0] + [max(0.0, env[i] - env[i - 1]) for i in range(1, n)]
+    mean = sum(onset) / n
+    o = [x - mean for x in onset]
+
+    def ac(lag: int) -> float:
+        return sum(map(mul, o, o[lag:])) / (n - lag) if 0 < lag < n else 0.0
+
+    # 1) período aproximado entre 70 e 180 BPM, preferindo a faixa comum (~120)
+    best_lag, best = 0, -1e18
+    cache: dict = {}
+    for lag in range(round(60 * BPM_FPS / 180), round(60 * BPM_FPS / 70) + 1):
+        cache[lag] = v = ac(lag)
+        bpm = 60 * BPM_FPS / lag
+        score = v * math.exp(-0.5 * (math.log2(bpm / 120) / 0.9) ** 2)
+        if score > best:
+            best_lag, best = lag, score
+    # 2) refina: acha o pico "entre" dois quadros e confirma olhando 2, 3 e 4 batidas adiante
+    def vertex(vals: dict, peak: int) -> float:
+        if peak - 1 not in vals or peak + 1 not in vals:
+            return float(peak)
+        y0, y1, y2 = vals[peak - 1], vals[peak], vals[peak + 1]
+        den = y0 - 2 * y1 + y2
+        return peak + (max(-0.5, min(0.5, 0.5 * (y0 - y2) / den)) if den else 0.0)
+
+    period = vertex({L: cache.get(L, ac(L)) for L in (best_lag - 1, best_lag, best_lag + 1)}, best_lag)
+    for m in (2, 3, 4):
+        center = round(period * m)
+        vals = {L: cache[L] if L in cache else ac(L) for L in range(center - 3, center + 4)}
+        peak = max(vals, key=vals.get)
+        if abs(peak - center) < 3:  # pico dentro da janela (não na borda)
+            period = vertex(vals, peak) / m
+    bpm = 60 * BPM_FPS / period
+    while bpm < 70:
+        bpm *= 2
+    while bpm > 180:
+        bpm /= 2
+    period = 60 * BPM_FPS / bpm
+    # 3) onde cai a batida: a fase em que as batidas mais "batem" com o som
+    best_phase, best_sum = 0, -1.0
+    for ph in range(int(period) + 1):
+        s, k = 0.0, 0
+        while True:
+            idx = int(round(ph + k * period))
+            if idx >= n:
+                break
+            s += onset[idx]
+            k += 1
+        if s > best_sum:
+            best_phase, best_sum = ph, s
+    return {"bpm": round(bpm, 1), "beat": round(best_phase / BPM_FPS, 3)}
+
+
+@app.route("/api/bpm/<job_id>", methods=["GET", "POST"])
+def bpm(job_id):
+    job = editable_job(job_id)
+    if not job:
+        return jsonify(error="Arquivo não disponível"), 404
+    if request.method == "POST":  # BPM acertado na mão (TAP, ×2, ÷2)
+        data = request.get_json(force=True)
+        try:
+            value, beat = float(data.get("bpm")), float(data.get("beat") or 0)
+        except (TypeError, ValueError):
+            return jsonify(error="BPM inválido"), 400
+        if not 20 <= value <= 300:
+            return jsonify(error="BPM inválido"), 400
+        info = {"bpm": round(value, 1), "beat": round(beat, 3)}
+    elif job.get("bpm"):
+        return jsonify(bpm=job["bpm"], beat=job.get("beat", 0))
+    else:
+        info = detect_bpm(job_path(job))
+    with lock:
+        if job_id in jobs:
+            jobs[job_id].update(info)
+    save_jobs()
+    return jsonify(info)
+
+
+@app.post("/api/mix")
+def save_mix():
+    """Recebe o mix gravado na aba DJ e salva em MP3 na pasta escolhida."""
+    data = request.get_data()
+    if len(data) < 2000:
+        return jsonify(error="A gravação ficou vazia."), 400
+    ctype = request.content_type or ""
+    ext = ".webm" if "webm" in ctype else ".m4a" if "mp4" in ctype else ".ogg"
+    raw = DOWNLOADS / f"_mix_{uuid.uuid4().hex[:8]}{ext}"
+    raw.write_bytes(data)
+    folder = save_dir()
+    name = time.strftime("Mix Lorota %Y-%m-%d %Hh%M")
+    out = folder / unique_name(f"{name}.mp3", set(), folder)
+    r = run_ffmpeg(["-y", "-v", "error", "-i", str(raw), "-c:a", "libmp3lame", "-b:a", "320k",
+                    "-metadata", f"title={name}", "-metadata", "artist=Lorota DJ", str(out)], capture_output=True)
+    raw.unlink(missing_ok=True)
+    if r.returncode != 0 or not out.exists():
+        return jsonify(error="Não deu para salvar o mix."), 500
+    job_id = uuid.uuid4().hex[:10]
+    job = {"id": job_id, "url": "", "status": "pronto", "progress": 100, "title": name, "uploader": "Gravado no DJ",
+           "format": "mp3", "quality": "320", "res": "", "created": time.time(), "downloaded": False,
+           "file": out.name, "path": str(out), "size": out.stat().st_size, "edited_from": "mix"}
+    with lock:
+        jobs[job_id] = job
+    save_jobs()
+    return jsonify(job)
 
 def free_port() -> int:
     with socket.socket() as s:
