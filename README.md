@@ -5,11 +5,11 @@
 <h1 align="center">Lorota Converter</h1>
 
 <p align="center">
-  App desktop para Windows que transforma links do YouTube, Spotify, SoundCloud, Bandcamp e +1000 sites em <b>MP3</b>, <b>WAV</b> ou <b>vídeo</b>.
+  App desktop para Windows e Mac que transforma links do YouTube, Spotify, SoundCloud, Bandcamp e +1000 sites em <b>MP3</b>, <b>WAV</b> ou <b>vídeo</b>.
 </p>
 
 <p align="center">
-  <a href="https://github.com/lcsmcm/lorota-converter/releases/latest"><b>⬇️ Baixar para Windows</b></a>
+  <a href="https://github.com/lcsmcm/lorota-converter/releases/latest"><b>⬇️ Baixar para Windows ou Mac</b></a>
 </p>
 
 <p align="center">
@@ -32,6 +32,7 @@
 - **Fonte de maior qualidade**: sempre escolhe a faixa de áudio de maior bitrate disponível.
 - **Janela nativa**: não abre o navegador. Usa o WebView2 que já vem no Windows 10/11.
 - **Executável portátil**: um `.exe` que roda em qualquer PC Windows, sem instalar Python.
+- **Versão para Mac**: um `.app` para Macs com chip Apple (M1 ou mais novo), com o FFmpeg embutido. As músicas vão para `Música/Lorota Converter`.
 - **Interface animada**: logo com letras em onda, fundo em degradê animado e seletores com transição.
 
 ## Como funciona
@@ -64,6 +65,8 @@ iniciar.bat
 O `iniciar.bat` cria o ambiente virtual, instala e atualiza as dependências e abre a janela do app.
 Para usar no navegador, rode `iniciar.bat --browser`.
 
+**No Mac:** instale o FFmpeg (`brew install ffmpeg`) e dê dois cliques no `iniciar.command`, ou rode `./iniciar.command` no Terminal.
+
 **Atalho na Área de Trabalho:** rode `criar-atalho.bat` uma vez. Ele cria o atalho "Lorota Converter" com o ícone do app. O atalho abre o app pelo Python, que é assinado digitalmente, então funciona mesmo quando o **Controle Inteligente de Aplicativos** do Windows bloqueia o `.exe`.
 
 ## Gerando o executável
@@ -74,13 +77,19 @@ build.bat
 
 O resultado é o `Lorota Converter.zip`, com o `.exe`, o `ffmpeg.exe`, o `ffprobe.exe` e um `LEIA-ME.txt`. É só extrair em qualquer PC Windows e abrir.
 
+**Mac:** o `.app` precisa ser gerado num Mac. O GitHub Actions (`.github/workflows/mac.yml`) faz isso sozinho: a cada mudança, ele gera e testa o app num Mac do GitHub; a cada release publicada, anexa o `Lorota Converter Mac.zip` nela. Num Mac, dá para gerar na mão com `bash tools/build_mac.sh`.
+
+O app do Mac não tem assinatura da Apple. Na primeira vez que abrir, libere em **Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim**.
+
 ## Estrutura
 
 ```
 app.py              servidor Flask + lógica de download/conversão + janela nativa
 static/index.html   interface (HTML/CSS/JS)
-iniciar.bat         roda o app a partir do código
+iniciar.bat         roda o app a partir do código (Windows)
+iniciar.command     roda o app a partir do código (Mac)
 build.bat           gera o .exe e o .zip portátil
+tools/build_mac.sh  gera o .app do Mac e o zip
 tools/make_icon.py  gera o ícone
 tools/package.ps1   monta a pasta final e compacta
 ```

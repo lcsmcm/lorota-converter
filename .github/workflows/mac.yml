@@ -45,11 +45,11 @@ jobs:
           echo "APP_PID=$PID" >> "$GITHUB_ENV"
           ls -la "dist/Lorota Converter.app/Contents/Frameworks/" | grep -E "ffmpeg|ffprobe"
 
-      - name: Testar uma conversão (o YouTube às vezes barra máquinas do GitHub)
+      - name: Testar uma conversão (SoundCloud; o YouTube barra máquinas do GitHub)
         continue-on-error: true
         run: |
           ID=$(curl -fsS -X POST "http://127.0.0.1:$PORT/api/download" -H "Content-Type: application/json" \
-            -d '{"url":"https://www.youtube.com/watch?v=jNQXAC9IVRw","format":"mp3","quality":"192"}' | python -c "import sys,json; print(json.load(sys.stdin)['id'])")
+            -d '{"url":"https://soundcloud.com/forss/flickermood","format":"mp3","quality":"192"}' | python -c "import sys,json; print(json.load(sys.stdin)['id'])")
           for i in $(seq 1 90); do
             JOB=$(curl -fsS "http://127.0.0.1:$PORT/api/jobs/$ID")
             STATUS=$(echo "$JOB" | python -c "import sys,json; print(json.load(sys.stdin)['status'])")
