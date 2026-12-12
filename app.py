@@ -195,8 +195,8 @@ SPOTIFY_COLLECTION = re.compile(r"https?://open\.spotify\.com/(?:intl-[a-z-]+/)?
 
 
 def resolve_spotify_link(url: str) -> str:
-    """Links curtos (spotify.link/...) redirecionam pro link completo."""
-    if "spotify.link/" in url:
+    """Links curtos (spotify.link/..., on.soundcloud.com/...) redirecionam pro link completo."""
+    if "spotify.link/" in url or "on.soundcloud.com/" in url:
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA})
             with urllib.request.urlopen(req, timeout=15) as r:
@@ -232,6 +232,42 @@ def spotify_collection(url: str) -> dict | None:
         raise RuntimeError("Essa playlist está vazia ou não pôde ser lida.")
     name = (entity.get("name") or entity.get("title") or "Playlist").replace("\xa0", " ")
     return {"kind": "álbum" if kind == "album" else "playlist", "name": name, "tracks": tracks}
+
+
+MAX_COLLECTION = 500  # itens por playlist (as do YouTube podem ter milhares)
+COLLECTION_URL = re.compile(
+    r"youtube\.com/playlist\?|music\.youtube\.com/browse/MPREb|soundcloud\.com/[^/?#]+/sets/[^/?#]+"
+    r"|bandcamp\.com/album/|vimeo\.com/(?:showcase|album)/|mixcloud\.com/[^/?#]+/playlists/", re.I)
+
+
+def is_collection(url: str) -> bool:
+    """Playlist ou álbum de outro site (YouTube, SoundCloud, Bandcamp...). Um vídeo aberto "dentro"
+    de uma playlist do YouTube (watch?v=...&list=...) conta como um vídeo só, e mixes (RD...) também."""
+    if COLLECTION_URL.search(url):
+        return True
+    m = re.search(r"youtube\.com/.*[?&]list=([\w-]+)", url)
+    return bool(m and not re.search(r"[?&]v=", url) and not m.group(1).startswith(("RD", "UL")))
+
+
+def expand_collection(url: str) -> dict:
+    """Lê só a lista de faixas (sem baixar nada) para virar um item por música."""
+    opts = {"quiet": True, "no_warnings": True, "extract_flat": "in_playlist", "skip_download": True,
+            "playlistend": MAX_COLLECTION}
+    with get_ytdlp().YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(url, download=False)
+    tracks = []
+    for e in info.get("entries") or []:
+        link = (e or {}).get("webpage_url") or (e or {}).get("url") or ""
+        title = (e or {}).get("title") or ""
+        if not link.startswith("http") or title in ("[Private video]", "[Deleted video]"):
+            continue
+        if not title:  # o SoundCloud não manda o nome aqui; usa o fim do link até baixar
+            title = link.rstrip("/").rsplit("/", 1)[-1].replace("-", " ").replace("_", " ").title()
+        tracks.append({"url": link, "title": title})
+    if not tracks:
+        raise RuntimeError("Essa playlist está vazia, é privada ou não pôde ser lida.")
+    album = "bandcamp.com/album/" in url or "MPREb" in url or "/album/" in url
+    return {"kind": "álbum" if album else "playlist", "name": info.get("title") or "Playlist", "tracks": tracks}
 
 
 def spotify_meta(url: str) -> dict:
@@ -447,6 +483,13 @@ def start_download():
         coll = spotify_collection(url)
     except Exception as e:  # noqa: BLE001
         return jsonify(error=str(e) if isinstance(e, RuntimeError) else "Não consegui abrir essa playlist do Spotify."), 400
+    if not coll and is_collection(url):  # playlist/álbum do YouTube, SoundCloud, Bandcamp...
+        try:
+            coll = expand_collection(url)
+        except Exception as e:  # noqa: BLE001
+            if isinstance(e, RuntimeError) and not str(e).startswith("ERROR"):
+                return jsonify(error=str(e)), 400
+            return jsonify(error="Não consegui abrir essa playlist. Confira se o link está certo e se ela é pública."), 400
     if coll:
         created = [new_job(t["url"], quality, fmt, res, title=t["title"]) for t in coll["tracks"]]
         return jsonify(playlist=coll["name"], kind=coll["kind"], jobs=created)

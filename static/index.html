@@ -548,7 +548,7 @@
       <button type="button" class="chg" id="chgDir">Trocar pasta</button>
       <button type="button" class="chg reset" id="resetDir" hidden title="Voltar para a pasta downloads do app">Padrão</button>
     </div>
-    <p class="hint">Vai colando links (dá até <b>playlist e álbum do Spotify</b>): cada um <b>já começa a converter</b> e cai direto na pasta acima. No fim, dá pra <b>Baixar tudo</b> (ou só os escolhidos) e mandar uma cópia pra outro lugar. Arquivos do computador também entram: é só arrastar para a janela.</p>
+    <p class="hint">Vai colando links (dá até <b>playlist e álbum</b> do Spotify, YouTube, SoundCloud e Bandcamp): cada um <b>já começa a converter</b> e cai direto na pasta acima. No fim, dá pra <b>Baixar tudo</b> (ou só os escolhidos) e mandar uma cópia pra outro lugar. Arquivos do computador também entram: é só arrastar para a janela.</p>
   </section>
 
   <div class="toolbar" id="toolbar" hidden>
@@ -804,11 +804,14 @@ function createItem(title, fmt) {
 }
 
 const isSpotifyCollection = u => /spotify\.com\/(intl-[a-z-]+\/)?(playlist|album)\/|spotify\.link\//.test(u);
+// playlists e álbuns de qualquer lugar (o servidor confere de verdade; aqui é só para o aviso de "lendo…")
+const isCollection = u => isSpotifyCollection(u) || /youtube\.com\/playlist\?|music\.youtube\.com\/browse\/MPREb|soundcloud\.com\/[^/?#]+\/sets\/|on\.soundcloud\.com\/|bandcamp\.com\/album\/|vimeo\.com\/(showcase|album)\/|mixcloud\.com\/[^/?#]+\/playlists\//i.test(u)
+  || (/youtube\.com\/.*[?&]list=(?!RD|UL)/.test(u) && !/[?&]v=/.test(u));
 
 async function start(url, opts = {}) {
   const fmt = opts.format || outFormat();
   const li = createItem(url, fmt);
-  if (isSpotifyCollection(url)) setMeta(li, fmt, 'lendo a playlist do Spotify…');
+  if (isCollection(url)) setMeta(li, fmt, isSpotifyCollection(url) ? 'lendo a playlist do Spotify…' : 'lendo a playlist…');
   try {
     const r = await fetch('/api/download', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url, quality: opts.quality || state.quality, format: fmt, res: state.res }) });
@@ -1617,7 +1620,7 @@ function showStudioJob(job) {
 async function studioStart(url) {
   url = url.trim();
   if (!/^https?:\/\//.test(url)) return;
-  if (isSpotifyCollection(url)) return toast('No estúdio vai uma música por vez. Playlists e álbuns ficam na aba Converter.', true);
+  if (isCollection(url)) return toast('No estúdio vai uma música por vez. Playlists e álbuns ficam na aba Converter.', true);
   surl.value = '';
   clearTimeout(studioWatch);
   closeEditor();
