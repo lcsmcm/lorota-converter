@@ -24,7 +24,7 @@
   - Dá preferência a H.264 + AAC, que abrem em qualquer player. MP4, MOV e MKV saem sem recodificar, então não perdem qualidade.
 - **Você escolhe onde salvar**: em "📂 Salvar em", clique em **Trocar pasta** e os arquivos prontos vão direto para lá, sem sobrescrever nada que já exista. O botão **Padrão** volta para a pasta `downloads` do app.
 - **Links do Spotify**: o áudio do Spotify é protegido, então o app lê o nome, o artista, o álbum e a capa da página pública da música, acha a mesma faixa no YouTube e grava os dados e a capa do Spotify no MP3. Funciona com links de **música**, **playlist** e **álbum**. Uma playlist ou um álbum viram um item por música na lista; a lista de faixas vem da página pública de "incorporar" do Spotify, que mostra até cerca de 100 faixas.
-- **Três abas**: **⬇️ Converter**, para baixar vários links de uma vez, **🎛️ Estúdio**, para editar, e **🎧 DJ**, para mixar.
+- **Abas**: **⬇️ Converter**, para baixar vários links de uma vez, **🎛️ Estúdio**, para editar, **🎧 DJ**, para mixar, e **💜 Apoie**, para apoiar o projeto com Pix.
 - **Estúdio com editor de áudio**: cole o link, escolha MP3 ou WAV, e o app converte e já abre a mesa de edição. Também dá para abrir uma música que já está na lista (ou clicar em **✂️ Editar** num item da aba Converter). O editor:
   - mostra a onda da música, com zoom pela rodinha do mouse, e toca a partir de qualquer ponto;
   - arraste na onda para marcar um trecho e escolha **manter só o trecho** ou **apagar o trecho**;
@@ -120,6 +120,22 @@ tools/build_mac.sh  gera o .app do Mac e o zip
 tools/make_icon.py  gera o ícone
 tools/package.ps1   monta a pasta final e compacta
 ```
+
+## 💜 Apoie o projeto
+
+O Lorota Converter é grátis e sem anúncios. Se ele te ajudou, um Pix de qualquer valor ajuda a manter o projeto vivo 💜
+
+<p align="center">
+  <img src="docs/pix.png" width="220" alt="QR Code do Pix para apoiar o Lorota Converter">
+</p>
+
+Leia o QR Code no app do seu banco (**Pix → Ler QR Code**) e escolha o valor, ou use a chave aleatória:
+
+```
+f5166e8e-f569-47c1-81df-83e49bbca011
+```
+
+O nome que aparece no banco é **Lucas Mendes Cardoso Martins**. No app, a aba **💜 Apoie** gera o QR já com o valor escolhido.
 
 ## Aviso
 

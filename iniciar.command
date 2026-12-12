@@ -12,5 +12,5 @@ if ! command -v ffmpeg >/dev/null 2>&1 && [ ! -x /opt/homebrew/bin/ffmpeg ] && [
 fi
 
 [ -d .venv-mac ] || python3 -m venv .venv-mac
-.venv-mac/bin/python -m pip install -q -U flask yt-dlp pywebview
+.venv-mac/bin/python -m pip install -q -U flask yt-dlp pywebview qrcode
 exec .venv-mac/bin/python app.py "$@"

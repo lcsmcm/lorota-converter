@@ -1319,6 +1319,63 @@ def save_mix():
     save_jobs()
     return jsonify(job)
 
+# ---------- apoie o projeto (Pix) ----------
+# "Pix copia e cola" no padrão do Banco Central (BR Code), montado aqui mesmo: sem internet e sem
+# serviço de pagamento no meio. Quem apoia lê o QR no app do banco, confere o nome e confirma.
+PIX_KEY = "f5166e8e-f569-47c1-81df-83e49bbca011"  # chave aleatória
+PIX_NAME = "Lucas Mendes C Martins"               # o padrão aceita até 25 letras, sem acento
+PIX_CITY = "Rio de Janeiro"                       # até 15 letras
+PIX_NOTE = "Apoio Lorota Converter"
+
+
+def _crc16(data: str) -> str:
+    """CRC16-CCITT (polinômio 0x1021, começa em 0xFFFF), o que o BR Code usa no fim do código."""
+    crc = 0xFFFF
+    for byte in data.encode("utf-8"):
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) if crc & 0x8000 else crc << 1
+            crc &= 0xFFFF
+    return f"{crc:04X}"
+
+
+def pix_code(amount: float = 0.0, key: str = PIX_KEY, name: str = PIX_NAME, city: str = PIX_CITY,
+             note: str = PIX_NOTE, txid: str = "***") -> str:
+    def field(tag: str, value: str) -> str:
+        return f"{tag}{len(value):02d}{value}"
+
+    account = field("00", "br.gov.bcb.pix") + field("01", key) + (field("02", note) if note else "")
+    code = (field("00", "01") + field("26", account) + field("52", "0000") + field("53", "986")
+            + (field("54", f"{amount:.2f}") if amount > 0 else "")
+            + field("58", "BR") + field("59", name[:25]) + field("60", city[:15])
+            + field("62", field("05", txid)) + "6304")
+    return code + _crc16(code)
+
+
+def pix_svg(code: str) -> str:
+    try:
+        import qrcode
+        import qrcode.image.svg
+    except ImportError:  # sem a biblioteca, fica só o "copia e cola"
+        return ""
+    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, border=2,
+                       image_factory=qrcode.image.svg.SvgPathImage)
+    qr.add_data(code)
+    qr.make(fit=True)
+    return qr.make_image().to_string(encoding="unicode")
+
+
+@app.get("/api/pix")
+def pix():
+    try:
+        amount = round(float(str(request.args.get("valor") or 0).replace(",", ".")), 2)
+    except ValueError:
+        amount = 0.0
+    if not 0 < amount <= 100000:
+        amount = 0.0
+    code = pix_code(amount)
+    return jsonify(code=code, svg=pix_svg(code), amount=amount, name="Lucas Mendes Cardoso Martins")
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))

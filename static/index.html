@@ -316,6 +316,7 @@
 
   .empty { text-align: center; color: #7f739a; margin-top: 34px; font-size: 14px; animation: fadeUp .8s 1.2s both; }
   footer { text-align: center; color: #6c6187; font-size: 12px; margin-top: 50px; }
+  footer a { color: var(--muted); text-decoration: none; font-weight: 600; } footer a:hover { color: var(--pink); }
 
   /* ---------- DJ ---------- */
   main.dj { max-width: 1220px; }
@@ -440,6 +441,33 @@
   .drophint div { padding: 34px 46px; border-radius: 26px; border: 2px dashed var(--cyan); font-size: 22px; font-weight: 800;
     background: rgba(47, 224, 208, .08); text-align: center; }
   .drophint small { display: block; margin-top: 6px; font-size: 13px; font-weight: 500; color: var(--muted); }
+  /* ---------- apoie ---------- */
+  #tabApoie .panel { animation: fadeUp .4s both; padding: 26px; }
+  .ap-grid { display: grid; grid-template-columns: 1fr 260px; gap: 30px; align-items: center; }
+  .ap-msg { margin: 8px 0 20px; font-size: 17px; line-height: 1.55; }
+  .ap-vals { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ap-vals button { font: inherit; font-size: 15px; font-weight: 800; color: var(--text); padding: 10px 16px; border-radius: 12px; cursor: pointer;
+    border: 1px solid var(--line); background: rgba(255, 255, 255, .06); transition: background .2s, border-color .2s, transform .15s; }
+  .ap-vals button:hover { border-color: var(--pink); transform: translateY(-2px); }
+  .ap-vals button.on { color: #1a0b1f; border-color: transparent; background: linear-gradient(135deg, var(--pink), var(--violet)); }
+  .ap-other { display: flex; align-items: center; gap: 8px; max-width: 210px; margin-top: 10px; font-weight: 800; }
+  .ap-other[hidden] { display: none; }
+  #apAmount { padding: 10px 12px; font-size: 16px; }
+  .ap-steps { margin-top: 20px; display: grid; gap: 6px; color: var(--muted); font-size: 13.5px; }
+  .ap-steps b { color: var(--text); }
+  .ap-steps span { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 50%;
+    font-size: 11px; font-weight: 800; color: #1a0b1f; background: var(--lime); }
+  .ap-qr { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .qrbox { width: 236px; height: 236px; padding: 8px; border-radius: 20px; background: #fff; display: grid; place-items: center;
+    box-shadow: 0 24px 60px -24px var(--violet); transition: transform .3s cubic-bezier(.3, 1.4, .5, 1); }
+  .qrbox.pop { transform: scale(.94); }
+  .qrbox svg { display: block; width: 100%; height: 100%; }
+  .ap-amt { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  #apCopy { width: 100%; padding: 13px 18px; font-size: 15px; }
+  #apCode { display: block; width: 100%; max-height: 48px; overflow: auto; font-size: 10.5px; line-height: 1.35; color: #8f82a8;
+    word-break: break-all; user-select: all; }
+  @media (max-width: 680px) { .ap-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .tabs .seg button { padding: 9px 11px; font-size: 13.5px; } }
   @media (max-width: 560px) {
     main { padding-top: 40px; }
     .urlrow { flex-direction: column; }
@@ -473,6 +501,7 @@
       <button type="button" role="tab" data-v="conv" class="on">⬇️ Converter</button>
       <button type="button" role="tab" data-v="studio">🎛️ Estúdio</button>
       <button type="button" role="tab" data-v="dj">🎧 DJ</button>
+      <button type="button" role="tab" data-v="apoie">💜 Apoie</button>
     </div>
   </nav>
 
@@ -620,10 +649,40 @@
     </section>
   </div>
 
+  <div id="tabApoie" data-tab hidden>
+    <section class="panel">
+      <div class="ap-grid">
+        <div>
+          <h2 class="st-h">💜 Apoie o projeto</h2>
+          <p class="ap-msg">O Lorota Converter é grátis e sem anúncios. Se ele te ajudou, um Pix de qualquer valor ajuda a manter o projeto vivo 💜</p>
+          <div class="ap-vals" id="apVals">
+            <button type="button" data-v="5">R$ 5</button>
+            <button type="button" data-v="10" class="on">R$ 10</button>
+            <button type="button" data-v="20">R$ 20</button>
+            <button type="button" data-v="50">R$ 50</button>
+            <button type="button" data-v="outro">Outro valor</button>
+          </div>
+          <label class="ap-other" id="apOther" hidden>R$ <input id="apAmount" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Valor do apoio"></label>
+          <div class="ap-steps">
+            <div><span>1</span>Abra o app do seu banco e escolha <b>Pix → Ler QR Code</b> (ou <b>Pix Copia e Cola</b>).</div>
+            <div><span>2</span>Confira o nome: <b>Lucas Mendes Cardoso Martins</b>.</div>
+            <div><span>3</span>Confirme. Valeu demais! 🙌</div>
+          </div>
+        </div>
+        <div class="ap-qr">
+          <div class="qrbox" id="apQr" aria-label="QR Code do Pix"></div>
+          <div class="ap-amt" id="apAmt"></div>
+          <button type="button" class="go" id="apCopy">Copiar Pix copia e cola</button>
+          <code id="apCode"></code>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <input type="file" id="fileIn" multiple hidden>
   <div class="drophint" id="dropHint" hidden><div>📂 Solte para abrir no Lorota<small>Músicas e vídeos do computador</small></div></div>
   <div class="toast" id="toast" role="status"></div>
-  <footer>Lorota Corp</footer>
+  <footer>Lorota Corp · <a href="#" id="footApoie">💜 Apoie o projeto</a></footer>
 </main>
 
 <script>
@@ -1491,6 +1550,7 @@ function showTab(name) {
   document.getElementById('tabConv').hidden = name !== 'conv';
   document.getElementById('tabStudio').hidden = name !== 'studio';
   document.getElementById('tabDJ').hidden = name !== 'dj';
+  document.getElementById('tabApoie').hidden = name !== 'apoie';
   document.querySelector('main').classList.toggle('wide', name === 'studio');
   document.querySelector('main').classList.toggle('dj', name === 'dj');
   window.djTab = name === 'dj';  // o DJ continua tocando nas outras abas; só a tela para de desenhar
@@ -1500,6 +1560,7 @@ function showTab(name) {
   if (name === 'studio') fillRecent();
   else ed.audio?.pause();
   if (name === 'dj') { initDJ(); refreshLibrary(); djDraw(); }
+  if (name === 'apoie' && !apoie.code) loadPix();
 }
 tabSeg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.v)));
 document.fonts.ready.then(moveTabPill); addEventListener('resize', moveTabPill);
@@ -2312,6 +2373,47 @@ addEventListener('drop', e => {
   importFiles(e.dataTransfer.files, currentTab === 'studio' ? jobs => studioOpen(jobs[0]) : null);
 });
 document.getElementById('sFile').addEventListener('click', () => pickFiles(jobs => studioOpen(jobs[0])));
+
+// ---------- apoie (Pix) ----------
+const apoie = { value: 10, code: '', timer: 0 };
+const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+async function loadPix() {
+  const v = apoie.value;
+  try {
+    const r = await (await fetch('/api/pix?valor=' + (v || ''))).json();
+    if (v !== apoie.value) return;  // trocou de valor enquanto carregava
+    apoie.code = r.code;
+    const box = document.getElementById('apQr');
+    box.innerHTML = r.svg || '<small style="color:#333;padding:12px;text-align:center">Use o botão abaixo para copiar o código.</small>';
+    box.classList.add('pop'); setTimeout(() => box.classList.remove('pop'), 120);
+    document.getElementById('apAmt').textContent = r.amount ? brl(r.amount) : 'Você escolhe o valor';
+    document.getElementById('apCode').textContent = r.code;
+  } catch { document.getElementById('apAmt').textContent = 'Não deu para gerar o Pix agora.'; }
+}
+document.querySelectorAll('#apVals button').forEach(b => b.addEventListener('click', () => {
+  document.querySelector('#apVals .on')?.classList.remove('on'); b.classList.add('on');
+  const other = b.dataset.v === 'outro';
+  document.getElementById('apOther').hidden = !other;
+  if (other) { const inp = document.getElementById('apAmount'); inp.focus(); apoie.value = parseFloat(inp.value.replace(',', '.')) || 0; }
+  else apoie.value = +b.dataset.v;
+  loadPix();
+}));
+document.getElementById('apAmount').addEventListener('input', e => {
+  e.target.value = e.target.value.replace(/[^\d,.]/g, '');
+  apoie.value = Math.min(100000, parseFloat(e.target.value.replace(/\./g, '').replace(',', '.')) || 0);
+  clearTimeout(apoie.timer); apoie.timer = setTimeout(loadPix, 300);
+});
+document.getElementById('footApoie').addEventListener('click', e => { e.preventDefault(); showTab('apoie'); scrollTo({ top: 0, behavior: 'smooth' }); });
+document.getElementById('apCopy').addEventListener('click', async () => {
+  if (!apoie.code) return;
+  try { await navigator.clipboard.writeText(apoie.code); }
+  catch {
+    const t = document.createElement('textarea'); t.value = apoie.code; document.body.append(t); t.select();
+    document.execCommand('copy'); t.remove();
+  }
+  const b = document.getElementById('apCopy'); b.textContent = 'Copiado! ✓ Agora cole no app do banco';
+  setTimeout(() => { b.textContent = 'Copiar Pix copia e cola'; }, 2500);
+});
 
 try { const t = localStorage.getItem('lorotaTab'); if (t === 'studio' || t === 'dj') showTab(t); } catch {}
 </script>
