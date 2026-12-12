@@ -12,6 +12,10 @@
   <a href="https://github.com/lcsmcm/lorota-converter/releases/latest"><b>⬇️ Baixar para Windows ou Mac</b></a>
 </p>
 
+**Windows:** baixe o **`Lorota Instalador.exe`** na página da versão e abra. Ele baixa a versão mais nova, cria os atalhos no menu Iniciar e na Área de Trabalho e aparece em *Configurações → Aplicativos* para desinstalar. Quando sai versão nova, o próprio Lorota avisa com o botão **Atualizar** lá em cima: ele fecha, atualiza e abre de novo sozinho. Prefere não instalar? Use o `Lorota Converter.zip` (versão portátil).
+
+> O instalador não tem assinatura digital paga. Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações → Executar assim mesmo**.
+
 <p align="center">
   <img src="docs/screenshot.jpg" width="720" alt="Tela do Lorota Converter">
 </p>
@@ -102,7 +106,17 @@ Para usar no navegador, rode `iniciar.bat --browser`.
 build.bat
 ```
 
-O resultado é o `Lorota Converter.zip`, com o `.exe`, o `ffmpeg.exe`, o `ffprobe.exe` e um `LEIA-ME.txt`. É só extrair em qualquer PC Windows e abrir.
+Tudo sai na pasta `release/`:
+
+| Arquivo | Para quê |
+| --- | --- |
+| `Lorota Instalador.exe` | o instalador (instala, atualiza e desinstala; baixa o resto da última release) |
+| `lorota-app.zip` | o programa, usado pelo instalador e pela atualização (~41 MB) |
+| `lorota-ffmpeg.zip` | FFmpeg + FFprobe, só baixado na primeira vez ou quando muda |
+| `versao.json` | a versão atual: o app confere ao abrir para mostrar o botão **Atualizar** |
+| `Lorota Converter.zip` | versão portátil, sem instalar |
+
+Os cinco vão anexados em cada release. O app é gerado como pasta (PyInstaller `--onedir`), que abre em ~1 s, sem descompactar tudo a cada abertura como um `.exe` único. Instalado, ele guarda a lista em `%LOCALAPPDATA%\Lorota Converter` e as músicas em `Música\Lorota Converter`, para a atualização nunca mexer nelas.
 
 **Mac:** o `.app` precisa ser gerado num Mac. O GitHub Actions (`.github/workflows/mac.yml`) faz isso sozinho: a cada mudança, ele gera e testa o app num Mac do GitHub; a cada release publicada, anexa o `Lorota Converter Mac.zip` nela. Num Mac, dá para gerar na mão com `bash tools/build_mac.sh`.
 
@@ -115,10 +129,11 @@ app.py              servidor Flask + lógica de download/conversão + janela nat
 static/index.html   interface (HTML/CSS/JS)
 iniciar.bat         roda o app a partir do código (Windows)
 iniciar.command     roda o app a partir do código (Mac)
-build.bat           gera o .exe e o .zip portátil
+build.bat           gera o app, o instalador e os arquivos da release
+installer/          o Lorota Instalador (instalador.py + instalador.html)
 tools/build_mac.sh  gera o .app do Mac e o zip
 tools/make_icon.py  gera o ícone
-tools/package.ps1   monta a pasta final e compacta
+tools/package.ps1   monta os arquivos da release
 ```
 
 ## 💜 Apoie o projeto

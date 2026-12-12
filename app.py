@@ -37,12 +37,20 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
 
+APP_VERSION = "1.9.0"
+REPO = "lcsmcm/lorota-converter"
 FROZEN = getattr(sys, "frozen", False)  # rodando como .exe/.app (PyInstaller)
 IS_WIN = sys.platform == "win32"
 IS_MAC = sys.platform == "darwin"
 APP_DIR = Path(sys.executable).parent if FROZEN else Path(__file__).parent
 RES_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR))  # onde ficam os arquivos embutidos (static/)
-if FROZEN and IS_MAC:
+# instalado pelo "Lorota Instalador" (Windows): a pasta do programa é trocada a cada atualização,
+# então a lista e as configurações ficam em AppData e as músicas na pasta Música
+INSTALLED = FROZEN and IS_WIN and (APP_DIR / "instalado.json").exists()
+if INSTALLED:
+    DOWNLOADS = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Lorota Converter"
+    DEFAULT_SAVE = Path.home() / "Music" / "Lorota Converter"
+elif FROZEN and IS_MAC:
     # dentro do Lorota Converter.app não dá pra gravar nada: a lista e os temporários
     # ficam em Application Support e as músicas vão para a pasta Música
     DOWNLOADS = Path.home() / "Library" / "Application Support" / "Lorota Converter"
@@ -380,6 +388,7 @@ def _run_job(job_id: str, url: str, quality: str, fmt: str, res: str = "1080"):
         "format_sort": ["abr", "asr"],  # prioriza a faixa de áudio de maior bitrate
         "outtmpl": str(job_dir / (safe_name(f"{sp['artist']} - {sp['title']}") + ".%(ext)s" if sp else "%(title)s.%(ext)s")),
         "noplaylist": True,
+        "concurrent_fragment_downloads": 4,
         "quiet": True,
         "no_warnings": True,
         "progress_hooks": [hook],
@@ -1419,6 +1428,53 @@ def pix():
     code = pix_code(amount)
     return jsonify(code=code, svg=pix_svg(code), amount=amount, name="Lucas Mendes Cardoso Martins")
 
+# ---------- versão e atualização ----------
+_latest: dict = {}
+
+
+def version_tuple(v: str) -> tuple:
+    return tuple(int(x) for x in re.findall(r"\d+", v or "")[:3]) or (0,)
+
+
+def latest_release() -> dict:
+    """Lê a versão mais nova publicada (arquivo versao.json da última release). Guarda por 1 hora."""
+    if _latest.get("at", 0) > time.time() - 3600:
+        return _latest
+    try:
+        base = os.environ.get("LOROTA_RELEASE_URL") or f"https://github.com/{REPO}/releases/latest/download"  # outro endereço só nos testes
+        data = json.loads(_fetch(f"{base}/versao.json"))
+        _latest.update(version=str(data.get("version") or ""), notes=str(data.get("notes") or "")[:400], at=time.time())
+    except Exception:  # noqa: BLE001  (sem internet, ou release antiga sem o arquivo)
+        _latest.update(version="", notes="", at=time.time() - 3000)  # tenta de novo daqui a 10 minutos
+    return _latest
+
+
+@app.get("/api/version")
+def version_info():
+    info = {"version": APP_VERSION, "installed": INSTALLED, "page": f"https://github.com/{REPO}/releases/latest"}
+    if request.args.get("check"):
+        latest = latest_release()
+        info.update(latest=latest["version"], notes=latest["notes"],
+                    update=bool(latest["version"]) and version_tuple(latest["version"]) > version_tuple(APP_VERSION))
+    return jsonify(info)
+
+
+@app.post("/api/update")
+def start_update():
+    """Abre o instalador no modo de atualização (ele espera o app fechar, troca os arquivos e abre de novo)."""
+    if request.headers.get("X-Lorota") != "1":
+        return jsonify(error="Pedido inválido"), 403
+    updater = APP_DIR / "Lorota Instalador.exe"
+    if not (INSTALLED and updater.exists()):
+        return jsonify(open=f"https://github.com/{REPO}/releases/latest")
+    # roda uma cópia fora da pasta do programa, para ela poder trocar todos os arquivos
+    tmp = Path(os.environ.get("TEMP") or DOWNLOADS) / "Lorota Instalador (atualizacao).exe"
+    shutil.copy2(updater, tmp)
+    subprocess.Popen([str(tmp), "--atualizar", str(APP_DIR), str(os.getpid())], close_fds=True,
+                     creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+    return jsonify(ok=True)
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -1476,6 +1532,14 @@ class WindowApi:
         settings["last_folder"] = folder
         save_settings(settings)
         return folder
+
+    def quit(self):
+        """Fecha o app (usado na atualização)."""
+        threading.Timer(0.2, self._window.destroy).start()
+
+    def open_url(self, url):
+        if str(url).startswith("https://github.com/"):
+            webbrowser.open(url)
 
     def choose_files(self):
         """Abre a janela do sistema pra escolher músicas ou vídeos. Devolve a lista de caminhos."""
@@ -1563,7 +1627,7 @@ def run_window():
         "Lorota Converter",
         f"http://127.0.0.1:{port}/?app=1",
         js_api=api,
-        width=920,
+        width=1120,
         height=860,
         min_size=(420, 600),
         background_color="#0d0716",

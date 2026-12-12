@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Lorota Instalador</title>
+<style>
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 400 800; src: url("fonts/bricolage-latin.woff2") format("woff2"); }
+  :root { --bg: #0d0716; --text: #f6efff; --muted: #a596c4; --line: rgba(255, 255, 255, .1); --pink: #ff3d8b; --orange: #ff9a3c;
+    --violet: #8b5cff; --cyan: #3de0ff; --lime: #b8ff5c; --grad: linear-gradient(100deg, var(--pink), var(--orange), var(--violet), var(--pink)); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  body { font-family: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif; color: var(--text); background: var(--bg); }
+  .blobs span { position: fixed; border-radius: 50%; filter: blur(70px); opacity: .55; animation: drift 14s ease-in-out infinite alternate; }
+  .blobs span:nth-child(1) { width: 340px; height: 340px; background: #ff3d8b; top: -140px; left: -90px; }
+  .blobs span:nth-child(2) { width: 300px; height: 300px; background: #6a3dff; bottom: -130px; right: -80px; animation-delay: -5s; }
+  .blobs span:nth-child(3) { width: 220px; height: 220px; background: #ff9a3c; bottom: 120px; left: -120px; opacity: .3; animation-delay: -9s; }
+  @keyframes drift { to { transform: translate(40px, 30px) scale(1.12); } }
+  .grain { position: fixed; inset: 0; opacity: .06; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+  .bar { position: fixed; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; padding: 0 6px 0 16px; z-index: 5; }
+  .bar .t { flex: 1; font-size: 12.5px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+  .bar button { width: 40px; height: 30px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; font-size: 15px; }
+  .bar button:hover { background: rgba(255, 255, 255, .08); color: var(--text); }
+  .bar button.x:hover { background: #e5354f; color: #fff; }
+
+  .wrap { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 50px 46px 36px; text-align: center; }
+  .eq { display: flex; align-items: flex-end; justify-content: center; gap: 5px; height: 46px; margin-bottom: 16px; }
+  .eq i { width: 7px; border-radius: 4px; background: linear-gradient(var(--orange), var(--pink)); animation: eq 1.1s ease-in-out infinite; }
+  .eq i:nth-child(1) { animation-delay: -.2s; } .eq i:nth-child(2) { animation-delay: -.5s; } .eq i:nth-child(3) { animation-delay: -.1s; }
+  .eq i:nth-child(4) { animation-delay: -.7s; } .eq i:nth-child(5) { animation-delay: -.35s; }
+  .eq.calm i { animation-duration: 2.6s; }
+  @keyframes eq { 0%, 100% { height: 20%; } 50% { height: 100%; } }
+  h1 { margin: 0; font-size: 50px; line-height: .92; font-weight: 800; letter-spacing: -.045em; }
+  h1 em { font-style: normal; display: block; background: var(--grad); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text;
+    color: transparent; animation: shine 6s linear infinite; }
+  @keyframes shine { to { background-position: 300% 0; } }
+  .sub { color: var(--muted); font-size: 14.5px; margin: 14px 0 0; line-height: 1.45; max-width: 400px; }
+  .sub b { color: var(--text); }
+  .chips { display: flex; gap: 8px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+  .chip { font-size: 12.5px; font-weight: 700; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); color: #d9cdf2; }
+
+  .screen { display: none; width: 100%; flex-direction: column; align-items: center; animation: up .45s cubic-bezier(.2, .8, .3, 1) both; }
+  .screen.on { display: flex; }
+  @keyframes up { from { opacity: 0; transform: translateY(14px); } }
+
+  .go { position: relative; margin-top: 28px; font: inherit; font-size: 18px; font-weight: 800; color: #1a0b1f; border: 0; cursor: pointer;
+    padding: 16px 46px; border-radius: 16px; background: var(--grad); background-size: 250% 100%; box-shadow: 0 14px 40px -12px var(--pink);
+    transition: transform .15s, box-shadow .25s, background-position .6s; }
+  .go:hover { transform: translateY(-2px); background-position: 100% 0; box-shadow: 0 18px 46px -12px var(--pink); }
+  .go:active { transform: translateY(0) scale(.98); }
+  .go:disabled { opacity: .5; cursor: default; transform: none; }
+  .go.lime { background: var(--lime); box-shadow: 0 14px 40px -14px var(--lime); color: #13210a; }
+  .ghost { margin-top: 12px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--muted); background: none; border: 0; cursor: pointer; padding: 6px 10px; border-radius: 8px; }
+  .ghost:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
+
+  .opts { margin-top: 24px; width: 100%; max-width: 420px; text-align: left; border: 1px solid var(--line); border-radius: 16px; background: rgba(0, 0, 0, .25); padding: 6px; }
+  .opt { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 11px; font-size: 14px; cursor: pointer; }
+  .opt:hover { background: rgba(255, 255, 255, .04); }
+  .opt input { display: none; }
+  .box { width: 20px; height: 20px; flex: none; border-radius: 6px; border: 2px solid #5d5078; display: grid; place-items: center; transition: .2s; }
+  .opt input:checked + .box { background: var(--lime); border-color: var(--lime); }
+  .opt input:checked + .box::after { content: ""; width: 9px; height: 5px; border: 2.5px solid #13210a; border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
+  .dir { display: flex; align-items: center; gap: 10px; padding: 10px 12px; font-size: 13px; color: var(--muted); }
+  .dir span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+  .dir button { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--text); background: rgba(255, 255, 255, .07); border: 1px solid var(--line);
+    border-radius: 9px; padding: 5px 10px; cursor: pointer; }
+
+  /* progresso */
+  .ring { position: relative; width: 168px; height: 168px; margin-bottom: 6px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 10; }
+  .ring .bg { stroke: rgba(255, 255, 255, .07); }
+  .ring .fg { stroke: url(#g); stroke-linecap: round; stroke-dasharray: 471; stroke-dashoffset: 471; transition: stroke-dashoffset .35s; filter: drop-shadow(0 0 10px rgba(255, 61, 139, .55)); }
+  .ring .pct { position: absolute; inset: 0; display: grid; place-items: center; font-size: 40px; font-weight: 800; letter-spacing: -.04em; }
+  .ring .pct small { font-size: 18px; color: var(--muted); }
+  .stepname { font-size: 17px; font-weight: 700; margin-top: 10px; min-height: 24px; }
+  .detail { color: var(--muted); font-size: 13px; margin-top: 4px; min-height: 18px; font-variant-numeric: tabular-nums; }
+  .steps { margin-top: 22px; display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 330px; text-align: left; }
+  .st { display: flex; align-items: center; gap: 11px; font-size: 13.5px; color: #6c6187; transition: color .3s; }
+  .st .dot { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 2px solid #3b3150; display: grid; place-items: center; font-size: 11px; transition: .3s; }
+  .st.doing { color: var(--text); }
+  .st.doing .dot { border-color: var(--pink); border-top-color: transparent; animation: spin .8s linear infinite; }
+  .st.done { color: #cfc3e8; }
+  .st.done .dot { background: var(--lime); border-color: var(--lime); color: #13210a; }
+  .st.done .dot::after { content: "✓"; font-weight: 900; }
+  .st.skip { color: #6c6187; text-decoration: line-through; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .big { font-size: 64px; margin-bottom: 6px; animation: pop .6s cubic-bezier(.3, 1.6, .5, 1) both; }
+  @keyframes pop { from { transform: scale(.3); opacity: 0; } }
+  h2 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.03em; }
+  .err { margin-top: 14px; max-width: 420px; color: #ffb3c4; font-size: 13.5px; background: rgba(229, 53, 79, .1); border: 1px solid rgba(229, 53, 79, .35);
+    border-radius: 12px; padding: 10px 14px; user-select: text; -webkit-user-select: text; }
+  .note { margin-top: 18px; font-size: 12px; color: #6c6187; max-width: 400px; line-height: 1.45; }
+  .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+</style>
+</head>
+<body>
+<div class="blobs" aria-hidden="true"><span></span><span></span><span></span></div>
+<div class="grain" aria-hidden="true"></div>
+<canvas class="confetti" id="confetti"></canvas>
+
+<div class="bar pywebview-drag-region">
+  <span class="t pywebview-drag-region" id="barTitle">Lorota Instalador</span>
+  <button type="button" onclick="api('minimize')" title="Minimizar">—</button>
+  <button type="button" class="x" onclick="api('close')" title="Fechar">✕</button>
+</div>
+
+<div class="wrap pywebview-drag-region">
+  <div class="eq calm" id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+
+  <!-- boas-vindas -->
+  <section class="screen" id="sWelcome">
+    <h1>Lorota<em>Converter</em></h1>
+    <p class="sub" id="wSub">Converta links em MP3, WAV ou vídeo, edite no Estúdio e mixe no DJ. Grátis e sem anúncios.</p>
+    <div class="chips" id="wChips"><span class="chip" id="verChip">procurando a versão mais nova…</span></div>
+    <div class="opts" id="wOpts">
+      <label class="opt"><input type="checkbox" id="optDesk" checked><span class="box"></span>Criar atalho na Área de Trabalho</label>
+      <div class="dir">📁 <span id="dirTxt"></span><button type="button" id="dirBtn">Trocar</button></div>
+    </div>
+    <button type="button" class="go" id="goBtn" disabled>Instalar</button>
+  </section>
+
+  <!-- desinstalar -->
+  <section class="screen" id="sUninstall">
+    <h1>Desinstalar<em>o Lorota?</em></h1>
+    <p class="sub">O programa sai do computador. <b>Suas músicas e vídeos ficam</b> onde estão.</p>
+    <div class="opts">
+      <label class="opt"><input type="checkbox" id="optWipe"><span class="box"></span>Apagar também a lista e as configurações</label>
+    </div>
+    <button type="button" class="go" id="unBtn">Desinstalar</button>
+    <button type="button" class="ghost" onclick="api('close')">Cancelar</button>
+  </section>
+
+  <!-- trabalhando -->
+  <section class="screen" id="sWork">
+    <div class="ring">
+      <svg viewBox="0 0 168 168"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#ff3d8b"/><stop offset=".5" stop-color="#ff9a3c"/><stop offset="1" stop-color="#8b5cff"/></linearGradient></defs>
+        <circle class="bg" cx="84" cy="84" r="75"/><circle class="fg" id="ringFg" cx="84" cy="84" r="75"/></svg>
+      <div class="pct"><span><span id="pctNum">0</span><small>%</small></span></div>
+    </div>
+    <div class="stepname" id="stepName">Começando…</div>
+    <div class="detail" id="stepDetail"></div>
+    <div class="steps" id="stepList">
+      <div class="st" data-k="check"><span class="dot"></span>Conferir a versão mais nova</div>
+      <div class="st" data-k="app"><span class="dot"></span>Baixar o Lorota</div>
+      <div class="st" data-k="ffmpeg"><span class="dot"></span>Baixar o FFmpeg</div>
+      <div class="st" data-k="files"><span class="dot"></span>Instalar os arquivos</div>
+      <div class="st" data-k="links"><span class="dot"></span>Criar atalhos</div>
+    </div>
+  </section>
+
+  <!-- feche o app -->
+  <section class="screen" id="sClose">
+    <h2>O Lorota está aberto</h2>
+    <p class="sub">Para instalar a nova versão ele precisa fechar. As conversões em andamento param.</p>
+    <button type="button" class="go" id="closeBtn">Fechar o Lorota e continuar</button>
+    <button type="button" class="ghost" onclick="api('close')">Agora não</button>
+  </section>
+
+  <!-- pronto -->
+  <section class="screen" id="sDone">
+    <h2 id="doneTitle">Tudo pronto!</h2>
+    <p class="sub" id="doneSub">O Lorota Converter está instalado e já aparece no menu Iniciar.</p>
+    <button type="button" class="go lime" id="openBtn">Abrir o Lorota</button>
+    <button type="button" class="ghost" onclick="api('close')" id="doneClose">Fechar</button>
+  </section>
+
+  <!-- erro -->
+  <section class="screen" id="sError">
+    <h2>Deu ruim</h2>
+    <div class="err" id="errTxt"></div>
+    <button type="button" class="go" id="retryBtn">Tentar de novo</button>
+    <button type="button" class="ghost" onclick="api('close')">Fechar</button>
+  </section>
+</div>
+
+<script>
+let info = {}, timer = null, latestOk = false;
+const $ = id => document.getElementById(id);
+const api = (fn, ...a) => window.pywebview?.api?.[fn]?.(...a);
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  $('eq').classList.toggle('calm', id !== 'sWork' && id !== 'sDone');
+}
+
+async function boot() {
+  info = await api('info');
+  $('dirTxt').textContent = info.dir;
+  if (info.mode === 'desinstalar') { $('barTitle').textContent = 'Desinstalar o Lorota Converter'; return show('sUninstall'); }
+  if (info.mode === 'atualizar') { $('barTitle').textContent = 'Atualizando o Lorota Converter'; return begin({}); }
+  show('sWelcome');
+  if (info.installed) {
+    $('goBtn').textContent = 'Atualizar';
+    $('wOpts').style.display = 'none';
+  }
+  const r = await api('latest');
+  if (!r.ok) { $('verChip').textContent = 'sem conexão'; $('verChip').style.color = '#ffb3c4'; $('goBtn').disabled = false; $('goBtn').textContent = 'Tentar de novo'; $('goBtn').onclick = () => location.reload(); return; }
+  latestOk = true;
+  const chips = [`versão ${r.version}`];
+  if (info.installed) chips.unshift(`instalada: ${info.installed}`);
+  $('wChips').innerHTML = chips.map(c => `<span class="chip">${c}</span>`).join('') + (r.mb ? `<span class="chip">download de ${r.mb} MB</span>` : '');
+  if (info.installed && info.installed === r.version) {
+    $('wSub').innerHTML = 'Você já tem a <b>versão mais nova</b>. Dá para reinstalar se algo estiver estranho.';
+    $('goBtn').textContent = 'Reinstalar';
+  } else if (info.installed) {
+    $('wSub').innerHTML = `Tem novidade: a <b>versão ${r.version}</b> está pronta para instalar. Sua lista e suas músicas continuam no lugar.`;
+  }
+  $('goBtn').disabled = false;
+}
+
+function begin(opts) {
+  show('sWork');
+  api('start', opts);
+  clearInterval(timer);
+  timer = setInterval(poll, 200);
+}
+
+async function poll() {
+  const s = await api('status');
+  if (!s) return;
+  const pct = Math.round(s.pct || 0);
+  $('pctNum').textContent = pct;
+  $('ringFg').style.strokeDashoffset = 471 - 471 * pct / 100;
+  $('stepName').textContent = s.step || '';
+  $('stepDetail').textContent = s.detail || '';
+  document.querySelectorAll('.st').forEach(el => { el.className = 'st ' + (s.steps?.[el.dataset.k] || ''); });
+  if (s.phase === 'working' || s.phase === 'idle') return;
+  clearInterval(timer);
+  if (s.phase === 'needclose') return show('sClose');
+  if (s.phase === 'error') { $('errTxt').textContent = s.error; return show('sError'); }
+  // pronto
+  if (info.mode === 'desinstalar') {
+    $('doneTitle').textContent = 'Lorota desinstalado';
+    $('doneSub').textContent = 'Valeu por ter usado! Suas músicas continuam na pasta onde você salvou.';
+    $('openBtn').style.display = 'none'; $('doneClose').className = 'go'; $('doneClose').textContent = 'Fechar';
+    return show('sDone');
+  }
+  if (info.mode === 'atualizar' || info.installed) {
+    $('doneTitle').textContent = `Atualizado para a ${s.version}!`;
+    $('doneSub').textContent = info.mode === 'atualizar' ? 'Abrindo o Lorota…' : 'Tudo certo. É só abrir.';
+  }
+  show('sDone');
+  confetti();
+  if (info.mode === 'atualizar') setTimeout(() => api('launch'), 1400);
+}
+
+$('goBtn').onclick = () => latestOk && begin({ desktop: $('optDesk').checked, dir: info.dir });
+$('dirBtn').onclick = async () => { const d = await api('choose_dir'); if (d) { info.dir = d; $('dirTxt').textContent = d; } };
+$('unBtn').onclick = () => {
+  $('stepList').style.display = 'none';
+  begin({ desktop: $('optWipe').checked });
+};
+$('closeBtn').onclick = () => begin({ desktop: $('optDesk').checked, dir: info.dir, force: true });
+$('retryBtn').onclick = () => info.mode === 'desinstalar' ? begin({ desktop: $('optWipe').checked }) : begin({ desktop: $('optDesk').checked, dir: info.dir });
+$('openBtn').onclick = () => api('launch');
+
+function confetti() {
+  const c = $('confetti'), x = c.getContext('2d');
+  c.width = innerWidth; c.height = innerHeight;
+  const colors = ['#ff3d8b', '#ff9a3c', '#8b5cff', '#3de0ff', '#b8ff5c'];
+  const parts = Array.from({ length: 120 }, () => ({ x: innerWidth / 2, y: innerHeight * .42, vx: (Math.random() - .5) * 13, vy: -Math.random() * 12 - 3,
+    s: Math.random() * 6 + 4, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: colors[Math.random() * colors.length | 0] }));
+  let t = 0;
+  (function frame() {
+    x.clearRect(0, 0, c.width, c.height);
+    parts.forEach(p => { p.vy += .32; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.globalAlpha = Math.max(0, 1 - t / 110); x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); });
+    if (++t < 110) requestAnimationFrame(frame); else x.clearRect(0, 0, c.width, c.height);
+  })();
+}
+
+window.addEventListener('pywebviewready', boot);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sWork').classList.contains('on')) api('close'); });
+</script>
+</body>
+</html>

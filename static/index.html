@@ -230,8 +230,10 @@
   .tb-in { max-width: 1220px; margin: 0 auto; padding: 10px 18px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; }
   .brand { display: flex; align-items: center; gap: 9px; justify-self: start; color: var(--text); text-decoration: none; font-size: 18px;
     font-weight: 800; letter-spacing: -.03em; white-space: nowrap; }
-  .brand .eq { height: 20px; gap: 3px; margin: 0; }
-  .brand .eq i { width: 3.5px; }
+  .brand { padding: 6px 8px; border-radius: 11px; transition: background .2s; }
+  .brand:hover { background: rgba(255, 255, 255, .06); }
+  .brand .eq { height: 26px; gap: 4px; margin: 0; }
+  .brand .eq i { width: 5px; }
   .brand em { font-style: normal; background: var(--grad); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text;
     color: transparent; animation: shine 6s linear infinite; }
   .nav { padding: 5px; border-radius: 15px; background: rgba(0, 0, 0, .35); }
@@ -260,7 +262,6 @@
   @keyframes tabIn { from { opacity: 0; transform: translateY(12px); } }
   @media (max-width: 760px) {
     .tb-in { grid-template-columns: auto 1fr auto; padding: 8px 10px; gap: 8px; }
-    .brand { font-size: 0; gap: 0; }
     .nav { justify-self: center; }
     .nav button { padding: 8px 12px; }
     .nav button span, .heart span, .upd span { display: none; }
@@ -528,7 +529,7 @@
 
 <div class="topbar">
   <div class="tb-in">
-    <a class="brand" href="#" id="brand" aria-label="Lorota Converter: início"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Lorota&nbsp;<em>Converter</em></a>
+    <a class="brand" href="#" id="brand" aria-label="Lorota Converter: início"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></a>
     <nav class="seg nav" id="tabSeg" role="tablist" aria-label="Seções">
       <span class="pill"></span>
       <button type="button" role="tab" data-v="conv" class="on"><svg class="ico" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg><span>Converter</span></button>
@@ -2471,6 +2472,34 @@ document.getElementById('apCopy').addEventListener('click', async () => {
   const b = document.getElementById('apCopy'); b.textContent = 'Copiado! ✓ Agora cole no app do banco';
   setTimeout(() => { b.textContent = 'Copiar Pix copia e cola'; }, 2500);
 });
+
+// ---------- versão e atualização ----------
+async function checkUpdate() {
+  try {
+    const v = await (await fetch('/api/version?check=1')).json();
+    document.getElementById('verTxt').textContent = 'v' + v.version;
+    if (!v.update) return;
+    const b = document.getElementById('updBtn');
+    b.querySelector('span').textContent = `Atualizar para v${v.latest}`;
+    b.title = v.installed ? 'Baixa e instala a nova versão. O Lorota fecha e abre de novo sozinho.' : 'Abre a página para baixar a nova versão';
+    b.hidden = false;
+    toast(`✨ Saiu a versão ${v.latest} do Lorota! Clique em “Atualizar” lá em cima.`);
+    b.onclick = async () => {
+      b.disabled = true; b.querySelector('span').textContent = 'Preparando…';
+      try {
+        const r = await (await fetch('/api/update', { method: 'POST', headers: { 'X-Lorota': '1' } })).json();
+        if (r.ok) {
+          toast('Instalando a nova versão… o Lorota abre de novo sozinho em instantes.');
+          setTimeout(() => window.pywebview?.api?.quit?.(), 900);
+          return;
+        }
+        if (r.open) (window.pywebview?.api?.open_url ? window.pywebview.api.open_url(r.open) : window.open(r.open, '_blank'));
+      } catch { toast('Não deu para atualizar agora. Tente de novo mais tarde.', true); }
+      b.disabled = false; b.querySelector('span').textContent = `Atualizar para v${v.latest}`;
+    };
+  } catch {}
+}
+setTimeout(checkUpdate, 2500);  // depois que tudo abriu, sem atrasar a abertura
 
 try { const t = localStorage.getItem('lorotaTab'); if (t === 'studio' || t === 'dj') showTab(t); } catch {}
 setTimeout(() => document.querySelector('main').classList.add('switched'), 1600);  // depois da abertura, troca de aba é instantânea
