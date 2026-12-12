@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lorota Converter</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="preload" href="/static/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  @font-face { font-family: "Bricolage Grotesque"; font-style: normal; font-weight: 400 800; font-display: swap;
+    src: url("/static/fonts/bricolage-latin.woff2") format("woff2"); }
   :root {
     --bg: #0d0716;
     --card: rgba(255, 255, 255, .06);
@@ -43,10 +43,10 @@
   .grain { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .07;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 
-  main { max-width: 760px; margin: 0 auto; padding: 64px 16px 80px; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 16px 80px; transition: max-width .35s; }
 
   /* ---------- logo ---------- */
-  header { text-align: center; margin-bottom: 36px; }
+  header { text-align: center; margin-bottom: 30px; }
   .eq { display: inline-flex; gap: 5px; align-items: flex-end; height: 34px; margin-bottom: 14px; }
   .eq i { width: 6px; border-radius: 3px; background: var(--grad); background-size: 400% 100%; animation: eq 1s ease-in-out infinite; }
   .eq i:nth-child(1) { animation-delay: -.2s; } .eq i:nth-child(2) { animation-delay: -.6s; }
@@ -165,7 +165,7 @@
   a.dl:hover { transform: translateY(-2px) rotate(-2deg); }
 
   /* ---------- barra "Baixar tudo" ---------- */
-  .toolbar { position: sticky; top: 10px; z-index: 5; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  .toolbar { position: sticky; top: 72px; z-index: 5; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
     margin-top: 26px; padding: 10px 10px 10px 14px; border-radius: 18px; border: 1px solid var(--line);
     background: rgba(22, 12, 34, .94);
     box-shadow: 0 18px 50px -24px rgba(0, 0, 0, .8); animation: fadeUp .4s both; }
@@ -223,10 +223,49 @@
   a.dl.small.edit { color: #ffd1e4; }
   a.dl.small.edit:hover { background: rgba(255, 61, 139, .22); }
   /* ---------- abas ---------- */
-  .tabs { display: flex; justify-content: center; margin: -12px 0 22px; animation: fadeUp .8s .8s both; }
-  .tabs .seg { padding: 5px; border-radius: 16px; background: rgba(0, 0, 0, .35); }
-  .tabs .seg button { font-size: 15px; font-weight: 700; padding: 10px 22px; border-radius: 12px; }
-  .tabs .seg .pill { top: 5px; bottom: 5px; border-radius: 12px; background: var(--grad); background-size: 250% 100%; }
+  /* ---------- barra do topo ---------- */
+  .topbar { position: sticky; top: 0; z-index: 30; background: rgba(13, 7, 22, .66); border-bottom: 1px solid rgba(255, 255, 255, .07);
+    backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5); animation: barIn .6s cubic-bezier(.2, .8, .3, 1) both; }
+  @keyframes barIn { from { transform: translateY(-100%); opacity: 0; } }
+  .tb-in { max-width: 1220px; margin: 0 auto; padding: 10px 18px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; }
+  .brand { display: flex; align-items: center; gap: 9px; justify-self: start; color: var(--text); text-decoration: none; font-size: 18px;
+    font-weight: 800; letter-spacing: -.03em; white-space: nowrap; }
+  .brand .eq { height: 20px; gap: 3px; margin: 0; }
+  .brand .eq i { width: 3.5px; }
+  .brand em { font-style: normal; background: var(--grad); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text;
+    color: transparent; animation: shine 6s linear infinite; }
+  .nav { padding: 5px; border-radius: 15px; background: rgba(0, 0, 0, .35); }
+  .nav button { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 700; padding: 8px 18px; border-radius: 11px; }
+  .nav button:not(.on):hover { color: var(--text); }
+  .nav .pill { top: 5px; bottom: 5px; border-radius: 11px; background: var(--grad); background-size: 250% 100%;
+    box-shadow: 0 6px 22px -8px var(--pink); transition: transform .4s cubic-bezier(.3, 1.4, .5, 1), width .4s cubic-bezier(.3, 1.4, .5, 1), opacity .25s; }
+  .ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .tb-right { justify-self: end; display: flex; align-items: center; gap: 8px; }
+  .heart { display: flex; align-items: center; gap: 7px; font: inherit; font-size: 14px; font-weight: 700; color: #ff9cc5; cursor: pointer;
+    padding: 8px 14px; border-radius: 12px; border: 1px solid rgba(255, 61, 139, .4); background: rgba(255, 61, 139, .08);
+    transition: background .25s, color .25s, border-color .25s, transform .15s; }
+  .heart:hover { transform: translateY(-1px); border-color: var(--pink); background: rgba(255, 61, 139, .16); }
+  .heart.on { color: #1a0b1f; border-color: transparent; background: linear-gradient(135deg, var(--pink), var(--violet)); }
+  .heart .ico { animation: beat 2.4s ease-in-out infinite; }
+  @keyframes beat { 0%, 60%, 100% { transform: scale(1); } 10%, 30% { transform: scale(1.22); } 20% { transform: scale(.95); } }
+  .upd { display: flex; align-items: center; gap: 7px; font: inherit; font-size: 13.5px; font-weight: 800; color: #13210a; cursor: pointer;
+    padding: 8px 14px; border: 0; border-radius: 12px; background: var(--lime); box-shadow: 0 0 0 0 rgba(184, 255, 92, .6);
+    animation: updGlow 2s ease-in-out infinite; }
+  .upd[hidden] { display: none; }
+  @keyframes updGlow { 50% { box-shadow: 0 0 0 7px rgba(184, 255, 92, 0); } }
+  .ver { color: #6c6187; font-size: 12px; font-weight: 600; }
+  #hero[hidden] { display: none; }
+  main.switched [data-tab]:not([hidden]) { animation: tabIn .38s cubic-bezier(.2, .8, .3, 1) both; }
+  main.switched [data-tab] .panel, main.switched [data-tab] .empty { animation: none; }
+  @keyframes tabIn { from { opacity: 0; transform: translateY(12px); } }
+  @media (max-width: 760px) {
+    .tb-in { grid-template-columns: auto 1fr auto; padding: 8px 10px; gap: 8px; }
+    .brand { font-size: 0; gap: 0; }
+    .nav { justify-self: center; }
+    .nav button { padding: 8px 12px; }
+    .nav button span, .heart span, .upd span { display: none; }
+    .heart, .upd { padding: 8px 10px; }
+  }
   [data-tab][hidden] { display: none; }
 
   /* ---------- estúdio ---------- */
@@ -467,13 +506,12 @@
   #apCode { display: block; width: 100%; max-height: 48px; overflow: auto; font-size: 10.5px; line-height: 1.35; color: #8f82a8;
     word-break: break-all; user-select: all; }
   @media (max-width: 680px) { .ap-grid { grid-template-columns: 1fr; } }
-  @media (max-width: 560px) { .tabs .seg button { padding: 9px 11px; font-size: 13.5px; } }
   @media (max-width: 560px) {
-    main { padding-top: 40px; }
+    main { padding-top: 24px; }
     .urlrow { flex-direction: column; }
     .go { padding: 14px; }
     a.dl { padding: 8px 12px; }
-    .toolbar { top: 6px; }
+    .toolbar { top: 62px; }
     .tbtns { width: 100%; }
     .dlall { flex: 1; }
     li { flex-wrap: wrap; }
@@ -488,22 +526,29 @@
 <div class="blobs" aria-hidden="true"><span></span><span></span><span></span></div>
 <div class="grain" aria-hidden="true"></div>
 
+<div class="topbar">
+  <div class="tb-in">
+    <a class="brand" href="#" id="brand" aria-label="Lorota Converter: início"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Lorota&nbsp;<em>Converter</em></a>
+    <nav class="seg nav" id="tabSeg" role="tablist" aria-label="Seções">
+      <span class="pill"></span>
+      <button type="button" role="tab" data-v="conv" class="on"><svg class="ico" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg><span>Converter</span></button>
+      <button type="button" role="tab" data-v="studio"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>Estúdio</span></button>
+      <button type="button" role="tab" data-v="dj"><svg class="ico" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="1.6"/></svg><span>DJ</span></button>
+    </nav>
+    <div class="tb-right">
+      <button type="button" class="upd" id="updBtn" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></svg><span>Atualizar</span></button>
+      <button type="button" class="heart" data-v="apoie" id="heartBtn" title="Apoie o projeto com um Pix"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z"/></svg><span>Apoie</span></button>
+    </div>
+  </div>
+</div>
+
 <main>
-  <header>
+  <header id="hero">
     <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <h1 id="logo" aria-label="Lorota Converter"><span class="row row1">Lorota</span><span class="row row2">Converter</span></h1>
     <p class="sub">Cola o link, a gente devolve o som (ou o vídeo). YouTube, Spotify, SoundCloud, Bandcamp e mais.</p>
   </header>
 
-  <nav class="tabs">
-    <div class="seg" id="tabSeg" role="tablist" aria-label="Seções">
-      <span class="pill"></span>
-      <button type="button" role="tab" data-v="conv" class="on">⬇️ Converter</button>
-      <button type="button" role="tab" data-v="studio">🎛️ Estúdio</button>
-      <button type="button" role="tab" data-v="dj">🎧 DJ</button>
-      <button type="button" role="tab" data-v="apoie">💜 Apoie</button>
-    </div>
-  </nav>
 
   <div id="tabConv" data-tab>
   <section class="panel">
@@ -682,7 +727,7 @@
   <input type="file" id="fileIn" multiple hidden>
   <div class="drophint" id="dropHint" hidden><div>📂 Solte para abrir no Lorota<small>Músicas e vídeos do computador</small></div></div>
   <div class="toast" id="toast" role="status"></div>
-  <footer>Lorota Corp · <a href="#" id="footApoie">💜 Apoie o projeto</a></footer>
+  <footer>Lorota Corp · <span class="ver" id="verTxt"></span> · <a href="#" id="footApoie">💜 Apoie o projeto</a></footer>
 </main>
 
 <script>
@@ -1546,9 +1591,16 @@ async function saveVideo(audioOnly) {
 // ---------- abas ----------
 let currentTab = 'conv';
 const tabSeg = document.getElementById('tabSeg'), tabPill = tabSeg.querySelector('.pill');
-const moveTabPill = () => { const b = tabSeg.querySelector('.on'); tabPill.style.width = b.offsetWidth + 'px'; tabPill.style.transform = `translateX(${b.offsetLeft}px)`; };
+const moveTabPill = () => {
+  const b = tabSeg.querySelector('.on');
+  tabPill.style.opacity = b ? 1 : 0;  // na aba Apoie (fora da barra) a pílula some
+  if (b) { tabPill.style.width = b.offsetWidth + 'px'; tabPill.style.transform = `translateX(${b.offsetLeft}px)`; }
+};
 function showTab(name) {
+  if (currentTab !== name) document.querySelector('main').classList.add('switched');  // troca de aba sem esperar a animação de abertura
   currentTab = name;
+  document.getElementById('hero').hidden = name !== 'conv';
+  document.getElementById('heartBtn').classList.toggle('on', name === 'apoie');
   tabSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === name));
   document.getElementById('tabConv').hidden = name !== 'conv';
   document.getElementById('tabStudio').hidden = name !== 'studio';
@@ -1566,6 +1618,8 @@ function showTab(name) {
   if (name === 'apoie' && !apoie.code) loadPix();
 }
 tabSeg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.v)));
+document.getElementById('heartBtn').addEventListener('click', () => showTab('apoie'));
+document.getElementById('brand').addEventListener('click', e => { e.preventDefault(); showTab('conv'); scrollTo({ top: 0, behavior: 'smooth' }); });
 document.fonts.ready.then(moveTabPill); addEventListener('resize', moveTabPill);
 
 // ---------- estúdio ----------
@@ -2419,6 +2473,7 @@ document.getElementById('apCopy').addEventListener('click', async () => {
 });
 
 try { const t = localStorage.getItem('lorotaTab'); if (t === 'studio' || t === 'dj') showTab(t); } catch {}
+setTimeout(() => document.querySelector('main').classList.add('switched'), 1600);  // depois da abertura, troca de aba é instantânea
 </script>
 </body>
 </html>
