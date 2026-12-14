@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lorota Converter: link vira MP3, vídeo e set de DJ</title>
+<meta name="description" content="App grátis para Windows e Mac: cole o link do YouTube, Spotify, SoundCloud ou Bandcamp e receba MP3, FLAC, WAV ou vídeo. Tem estúdio de edição e preparação de set de DJ para pendrive.">
+<meta property="og:title" content="Lorota Converter">
+<meta property="og:description" content="Cola o link, a gente devolve o som (ou o vídeo). Grátis, sem anúncios.">
+<meta property="og:image" content="screenshot.jpg">
+<link rel="icon" href="icon.png">
+<style>
+  @font-face { font-family: "Bricolage Grotesque"; src: url("fonts/bricolage-latin.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+  :root { --bg: #0d0716; --text: #fbf6ff; --muted: #b6a8cc; --line: rgba(255, 255, 255, .12); --pink: #ff3d8b; --orange: #ffa53b; --lime: #b8ff5c; --cyan: #2fe0d0; --violet: #8a5cff; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "Bricolage Grotesque", system-ui, "Segoe UI", sans-serif; overflow-x: hidden; }
+  a { color: inherit; }
+  .blobs { position: fixed; inset: 0; z-index: -1; overflow: hidden; opacity: .55; pointer-events: none; }
+  .blobs span { position: absolute; border-radius: 50%; width: 70vmax; height: 70vmax; }
+  .blobs span:nth-child(1) { background: radial-gradient(closest-side, rgba(138, 92, 255, .8), transparent); top: -30vmax; left: -24vmax; }
+  .blobs span:nth-child(2) { background: radial-gradient(closest-side, rgba(255, 61, 139, .7), transparent); bottom: -34vmax; right: -26vmax; }
+  .wrap { width: min(1100px, 100% - 40px); margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; text-decoration: none; letter-spacing: -.01em; }
+  .brand img { width: 34px; height: 34px; }
+  nav a { color: var(--muted); text-decoration: none; margin-left: 18px; font-weight: 600; font-size: 14px; }
+  nav a:hover { color: var(--text); }
+  .hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; padding: 50px 0 70px; }
+  h1 { font-size: clamp(42px, 6vw, 72px); line-height: .98; letter-spacing: -.04em; margin: 0 0 18px; font-weight: 800; }
+  h1 em { font-style: normal; background: linear-gradient(100deg, var(--pink), var(--orange)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { color: var(--muted); font-size: 18px; margin: 0 0 26px; max-width: 520px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 15px 24px; border-radius: 16px; font-weight: 800; text-decoration: none; font-size: 16px; transition: transform .15s, box-shadow .2s; }
+  .btn:hover { transform: translateY(-2px); }
+  .btn.main { background: linear-gradient(100deg, var(--pink), var(--orange)); color: #fff; box-shadow: 0 14px 40px -12px rgba(255, 61, 139, .7); }
+  .btn.alt { border: 1px solid var(--line); background: rgba(255, 255, 255, .05); }
+  .small { color: var(--muted); font-size: 13px; margin-top: 12px; }
+  .shot { border-radius: 22px; border: 1px solid var(--line); box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .8); width: 100%; display: block; transform: rotate(1.2deg); }
+  section { padding: 50px 0; }
+  h2 { font-size: clamp(30px, 4vw, 44px); letter-spacing: -.03em; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card { padding: 22px; border-radius: 20px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); }
+  .card .ic { font-size: 28px; }
+  .card h3 { margin: 10px 0 8px; font-size: 20px; letter-spacing: -.01em; }
+  .card ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14.5px; }
+  .card li { margin: 4px 0; }
+  .card.conv { box-shadow: inset 0 2px 0 var(--pink); } .card.stu { box-shadow: inset 0 2px 0 var(--cyan); } .card.dj { box-shadow: inset 0 2px 0 var(--lime); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); font-size: 14px; font-weight: 600; }
+  .steps { counter-reset: s; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .step { padding: 20px; border-radius: 18px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+  .step::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--violet); font-weight: 800; margin-bottom: 10px; }
+  .step p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  details { border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px; margin-bottom: 10px; background: rgba(255, 255, 255, .03); }
+  summary { cursor: pointer; font-weight: 700; }
+  details p { color: var(--muted); margin: 10px 0 0; font-size: 15px; }
+  footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; border-top: 1px solid var(--line); margin-top: 30px; }
+  @media (max-width: 860px) { .hero, .grid, .steps { grid-template-columns: 1fr; } .shot { transform: none; } nav { display: none; } }
+</style>
+</head>
+<body>
+<div class="blobs" aria-hidden="true"><span></span><span></span></div>
+<div class="wrap">
+  <header>
+    <a class="brand" href="#"><img src="icon.png" alt="">Lorota Converter</a>
+    <nav><a href="#recursos">Recursos</a><a href="#dj">DJ</a><a href="#duvidas">Dúvidas</a><a href="https://github.com/lcsmcm/lorota-converter">GitHub</a></nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <h1>Cola o link.<br><em>A gente devolve o som.</em></h1>
+      <p class="lead">YouTube, Spotify, SoundCloud, Bandcamp e mais de mil sites viram MP3, FLAC, WAV ou vídeo. Com estúdio de edição e preparação de set de DJ direto para o pendrive. Grátis e sem anúncios.</p>
+      <div class="cta">
+        <a class="btn main" href="https://github.com/lcsmcm/lorota-converter/releases/latest/download/Lorota%20Instalador.exe">⬇️ Baixar para Windows</a>
+        <a class="btn alt" href="https://github.com/lcsmcm/lorota-converter/releases/latest">Mac e outras versões</a>
+      </div>
+      <p class="small">Windows 10 e 11 · instala em segundos e se atualiza sozinho</p>
+    </div>
+    <img class="shot" src="screenshot.jpg" alt="Tela do Lorota Converter">
+  </div>
+
+  <section id="recursos">
+    <h2>Três ferramentas num app só</h2>
+    <p class="sub">Tudo roda no seu computador. Seus arquivos não passam por servidor nenhum.</p>
+    <div class="grid">
+      <div class="card conv"><div class="ic">⬇️</div><h3>Converter</h3><ul>
+        <li>Link ou só o nome da música</li><li>Playlists e álbuns inteiros, numerados numa pasta</li>
+        <li>MP3 320, M4A, FLAC, WAV 24-bit e vídeo até 4K</li><li>Capa, letra e volume igual em todas</li></ul></div>
+      <div class="card stu"><div class="ic">🎛️</div><h3>Estúdio</h3><ul>
+        <li>Cortar, fade e volume com a onda na tela</li><li>Tirar a voz (karaokê), tom e velocidade</li>
+        <li>Toque de celular para iPhone e Android</li><li>Vídeo vertical para Reels/TikTok e GIF</li></ul></div>
+      <div class="card dj" id="dj"><div class="ic">🎧</div><h3>DJ</h3><ul>
+        <li>Sets em ordem com tom (Camelot), BPM e energia</li><li>Cues, nota, cor e comentário em cada música</li>
+        <li>Pendrive numerado + rekordbox.xml + etiquetas do Serato</li><li>Dois decks com SYNC, loops e efeitos para testar a passagem</li></ul></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Funciona com</h2>
+    <p class="sub">E com mais de mil outros sites.</p>
+    <div class="chips"><span class="chip">YouTube</span><span class="chip">YouTube Music</span><span class="chip">Spotify</span><span class="chip">SoundCloud</span><span class="chip">Bandcamp</span><span class="chip">Instagram</span><span class="chip">TikTok</span><span class="chip">X / Twitter</span><span class="chip">Vimeo</span><span class="chip">Facebook</span></div>
+  </section>
+
+  <section>
+    <h2>Como começar</h2>
+    <p class="sub">Sem cadastro.</p>
+    <div class="steps">
+      <div class="step"><b>Baixe o instalador</b><p>O <i>Lorota Instalador.exe</i> baixa e instala tudo, com atalho no Menu Iniciar.</p></div>
+      <div class="step"><b>Cole um link</b><p>Ou digite o nome da música. Cada link já começa a converter na hora.</p></div>
+      <div class="step"><b>Pronto</b><p>Os arquivos vão para a pasta Música. Quer editar ou montar um set? É só trocar de aba.</p></div>
+    </div>
+  </section>
+
+  <section id="duvidas">
+    <h2>Dúvidas</h2>
+    <details><summary>O Windows mostrou “O Windows protegeu o computador”.</summary><p>O app ainda não tem assinatura digital paga. Clique em <b>Mais informações → Executar assim mesmo</b>. O código é aberto e está no GitHub.</p></details>
+    <details><summary>Funciona no Mac?</summary><p>Sim, em Macs com chip Apple (M1 ou mais novo). Baixe o <i>Lorota Converter Mac.zip</i> na página de versões. Na primeira vez, libere em Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim.</p></details>
+    <details><summary>Como mando um set pro pendrive?</summary><p>Na aba DJ, em Preparar set: arraste as músicas para o set, clique em <b>Mandar pro pendrive</b> e escolha o pendrive. As músicas vão numeradas na ordem. O <i>rekordbox.xml</i> leva os cues para o Rekordbox, e o Serato lê tudo direto do arquivo.</p></details>
+    <details><summary>É grátis mesmo?</summary><p>Sim, sem anúncios e sem limite. Se quiser apoiar, tem a aba <b>Apoie</b> no app, com Pix.</p></details>
+    <details><summary>Achei um problema.</summary><p>No app, abra o menu da engrenagem → <b>Reportar problema</b>, ou <a href="https://github.com/lcsmcm/lorota-converter/issues">abra uma issue no GitHub</a>.</p></details>
+  </section>
+
+  <footer><span>Lorota Corp · Lorota Converter</span><span>Use para conteúdo que você tem direito de baixar. · <a href="https://github.com/lcsmcm/lorota-converter">Código no GitHub</a></span></footer>
+</div>
+</body>
+</html>

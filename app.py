@@ -950,6 +950,10 @@ def get_settings():
 def set_settings():
     data = request.get_json(force=True)
     settings = load_settings()
+    if data.get("seen_version"):  # viu as Novidades desta versão
+        settings["seen_version"] = APP_VERSION
+        save_settings(settings)
+        return jsonify(ok=True)
     if isinstance(data.get("opts"), dict):  # só as opções do Converter
         settings["opts"] = {**conv_opts(), **{k: bool(v) for k, v in data["opts"].items() if k in OPTS_DEFAULT}}
         save_settings(settings)
@@ -2460,7 +2464,13 @@ def latest_release() -> dict:
 
 @app.get("/api/version")
 def version_info():
-    info = {"version": APP_VERSION, "installed": INSTALLED, "page": f"https://github.com/{REPO}/releases/latest"}
+    import platform
+
+    settings = load_settings()
+    # "Novidades" abre sozinho uma vez depois de atualizar (quem já usava o app tem config.json)
+    news = SETTINGS_FILE.exists() and settings.get("seen_version") != APP_VERSION
+    info = {"version": APP_VERSION, "installed": INSTALLED, "page": f"https://github.com/{REPO}/releases/latest",
+            "news": news, "os": f"{platform.system()} {platform.release()} ({platform.version()})", "repo": REPO}
     if request.args.get("check"):
         latest = latest_release()
         info.update(latest=latest["version"], notes=latest["notes"],

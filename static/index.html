@@ -355,6 +355,11 @@
   .hd-it .chg { padding: 6px 10px; font-size: 12px; }
   .hd-empty { color: var(--muted); font-size: 13px; padding: 14px 6px; text-align: center; }
   .pr-dlg.keys-dlg { width: min(520px, 100%); }
+  .pr-dlg.news-dlg { width: min(600px, 100%); }
+  .news { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .news li { display: block; padding: 10px 12px; border-radius: 12px; background: rgba(var(--w), .04); border: 1px solid var(--line); font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+  .news li b { color: var(--text); }
+  .news-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
   .keys { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; margin: 14px 0 0; font-size: 13.5px; }
   .keys dt { white-space: nowrap; } .keys dd { margin: 0; color: var(--muted); }
   kbd { font: 700 12px/1 inherit; padding: 4px 7px; border-radius: 6px; border: 1px solid var(--line); border-bottom-width: 2px; background: rgba(var(--w), .06); }
@@ -860,6 +865,24 @@
     </div>
     <div class="hd-search"><input id="histQ" type="text" placeholder="Procurar no histórico…" autocomplete="off"><button type="button" class="chg" id="histClear" title="Apaga só o histórico (os arquivos ficam)">Limpar histórico</button></div>
     <div class="hd-list" id="histList"></div>
+  </div>
+</div>
+
+<div class="pr-modal" id="newsModal" hidden>
+  <div class="pr-dlg news-dlg">
+    <div class="hd-top"><h3>Novidades da v<span id="newsVer"></span></h3><button type="button" class="x" data-close title="Fechar">×</button></div>
+    <p>O que chegou nesta versão do Lorota:</p>
+    <ul class="news">
+      <li><b>🎧 DJ: Preparar set.</b> Monte sets em ordem, veja tom (Camelot), BPM e energia, marque cues e mande pro pendrive numerado, com rekordbox.xml e etiquetas do Serato.</li>
+      <li><b>🎚️ Efeitos nos decks.</b> Eco no tempo, reverb, flanger e corte no Testar mix.</li>
+      <li><b>🔎 Busca pelo nome.</b> Não tem o link? Digite o nome da música e escolha.</li>
+      <li><b>📁 Playlist organizada.</b> Pasta com o nome da playlist, músicas numeradas, letra dentro do arquivo e sem repetidas.</li>
+      <li><b>🎼 FLAC e M4A</b>, e volume igual em todas as músicas.</li>
+      <li><b>🎤 Estúdio.</b> Tirar a voz (karaokê), mudar tom e velocidade, toque de celular, GIF e vídeo vertical com fundo.</li>
+      <li><b>🌗 Tema claro, inglês e espanhol</b>, atalhos de teclado, histórico com números e aviso quando a playlist termina.</li>
+      <li><b>🪟 Abrir junto com o Windows</b>, quietinho perto do relógio.</li>
+    </ul>
+    <div class="news-foot"><button type="button" class="dlall" data-close>Bora!</button></div>
   </div>
 </div>
 
@@ -2267,8 +2290,33 @@ function batchMaybeNotify() {
 
 // ---------- janelas (histórico, atalhos) ----------
 function openModal(id) { const m = document.getElementById(id); m.hidden = false; toggleMenu(false); return m; }
-document.querySelectorAll('#histModal, #keysModal').forEach(m => {
+document.querySelectorAll('#histModal, #keysModal, #newsModal').forEach(m => {
   m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.hidden = true; });
+});
+
+// ---------- novidades (abre sozinho uma vez depois de atualizar) ----------
+let appInfo = {};
+function openNews() {
+  document.getElementById('newsVer').textContent = appInfo.version || '';
+  openModal('newsModal');
+  fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seen_version: true }) }).catch(() => {});
+}
+document.getElementById('newsBtn').addEventListener('click', openNews);
+
+// ---------- reportar problema: abre uma issue no GitHub já com versão, sistema e últimos erros ----------
+document.getElementById('bugBtn').addEventListener('click', () => {
+  toggleMenu(false);
+  const clean = t => String(t || '').replace(/https?:\/\/\S+/g, '[link]').replace(/[A-Za-z]:\\[^\s"']+/g, '[pasta]').replace(/\/(Users|home)\/[^\s"']+/g, '[pasta]').slice(0, 200);
+  const errs = items().map(li => li._job).filter(j => j && j.status === 'erro' && j.error).slice(0, 3).map(j => '- ' + clean(j.error));
+  const body = [
+    '**O que aconteceu?**', '', '', '**O que você esperava?**', '', '', '**Como repetir (passo a passo):**', '1. ', '',
+    '---', `Versão: ${appInfo.version || '?'} ${APP_MODE ? '(app)' : '(navegador)'}`, `Sistema: ${appInfo.os || navigator.platform}`,
+    `Idioma: ${PREFS.lang || 'pt'} · Tema: ${PREFS.theme || 'dark'}`,
+    ...(errs.length ? ['', 'Últimos erros na lista:', ...errs] : []),
+  ].join('\n');
+  const url = `https://github.com/${appInfo.repo || 'lcsmcm/lorota-converter'}/issues/new?` + new URLSearchParams({ title: '[Problema] ', body });
+  if (window.pywebview?.api?.open_url) window.pywebview.api.open_url(url); else window.open(url, '_blank');
+  toast('Abrindo o GitHub: escreva o que aconteceu e clique em Submit.');
 });
 document.getElementById('keysBtn').addEventListener('click', () => openModal('keysModal'));
 
@@ -2345,7 +2393,7 @@ const typing = el => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     toggleMenu(false);
-    document.querySelectorAll('#histModal, #keysModal').forEach(m => { m.hidden = true; });
+    document.querySelectorAll('#histModal, #keysModal, #newsModal').forEach(m => { m.hidden = true; });
     return;
   }
   const mod = e.ctrlKey || e.metaKey;
@@ -3935,7 +3983,9 @@ document.getElementById('apCopy').addEventListener('click', async () => {
 async function checkUpdate() {
   try {
     const v = await (await fetch('/api/version?check=1')).json();
+    appInfo = v;
     document.getElementById('verTxt').textContent = 'v' + v.version;
+    if (v.news) openNews();
     if (!v.update) return;
     const b = document.getElementById('updBtn');
     b.querySelector('span').textContent = `Atualizar para v${v.latest}`;

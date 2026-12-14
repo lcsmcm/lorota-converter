@@ -235,6 +235,19 @@
     'Confirme. Valeu demais! 🙌': ['Confirm. Thanks a lot! 🙌', 'Confirma. ¡Muchas gracias! 🙌'], 'Copiar Pix copia e cola': ['Copy Pix code', 'Copiar código Pix'],
     'Valor do apoio': ['Support amount', 'Valor del apoyo'], 'QR Code do Pix': ['Pix QR Code', 'Código QR de Pix'],
 
+    // novidades e problema
+    'O que chegou nesta versão do Lorota:': ['New in this version of Lorota:', 'Lo nuevo en esta versión de Lorota:'], 'Bora!': ["Let's go!", '¡Vamos!'],
+    '🎧 DJ: Preparar set.': ['🎧 DJ: Set prep.', '🎧 DJ: Preparar set.'],
+    'Monte sets em ordem, veja tom (Camelot), BPM e energia, marque cues e mande pro pendrive numerado, com rekordbox.xml e etiquetas do Serato.': ['Build ordered sets, see key (Camelot), BPM and energy, mark cues and send them to a USB drive numbered, with rekordbox.xml and Serato tags.', 'Arma sets en orden, mira tono (Camelot), BPM y energía, marca cues y mándalos al pendrive numerados, con rekordbox.xml y etiquetas de Serato.'],
+    '🎚️ Efeitos nos decks.': ['🎚️ Deck effects.', '🎚️ Efectos en los decks.'], 'Eco no tempo, reverb, flanger e corte no Testar mix.': ['Beat-synced echo, reverb, flanger and gate in Test mix.', 'Eco al tempo, reverb, flanger y corte en Probar mezcla.'],
+    '🔎 Busca pelo nome.': ['🔎 Search by name.', '🔎 Búsqueda por nombre.'], 'Não tem o link? Digite o nome da música e escolha.': ["No link? Type the song name and pick one.", '¿No tienes el enlace? Escribe el nombre de la canción y elige.'],
+    '📁 Playlist organizada.': ['📁 Tidy playlists.', '📁 Playlist ordenada.'], 'Pasta com o nome da playlist, músicas numeradas, letra dentro do arquivo e sem repetidas.': ['A folder named after the playlist, numbered tracks, lyrics inside the file and no duplicates.', 'Carpeta con el nombre de la playlist, canciones numeradas, letra dentro del archivo y sin repetidas.'],
+    '🎼 FLAC e M4A': ['🎼 FLAC and M4A', '🎼 FLAC y M4A'], ', e volume igual em todas as músicas.': [', plus the same volume for every song.', ', y mismo volumen en todas las canciones.'],
+    '🎤 Estúdio.': ['🎤 Studio.', '🎤 Estudio.'], 'Tirar a voz (karaokê), mudar tom e velocidade, toque de celular, GIF e vídeo vertical com fundo.': ['Remove vocals (karaoke), change pitch and speed, ringtones, GIFs and vertical video with a backdrop.', 'Quitar la voz (karaoke), cambiar tono y velocidad, tono de llamada, GIF y video vertical con fondo.'],
+    '🌗 Tema claro, inglês e espanhol': ['🌗 Light theme, English and Spanish', '🌗 Tema claro, inglés y español'], ', atalhos de teclado, histórico com números e aviso quando a playlist termina.': [', keyboard shortcuts, history with stats and a notification when the playlist finishes.', ', atajos de teclado, historial con números y aviso cuando termina la playlist.'],
+    '🪟 Abrir junto com o Windows': ['🪟 Start with Windows', '🪟 Abrir al iniciar Windows'], ', quietinho perto do relógio.': [', quietly next to the clock.', ', tranquilo junto al reloj.'],
+    'Abrindo o GitHub: escreva o que aconteceu e clique em Submit.': ['Opening GitHub: describe what happened and click Submit.', 'Abriendo GitHub: escribe lo que pasó y haz clic en Submit.'],
+
     // outros
     '📂 Solte para abrir no Lorota': ['📂 Drop to open in Lorota', '📂 Suelta para abrir en Lorota'], 'Músicas e vídeos do computador': ['Songs and videos from your computer', 'Canciones y videos de la computadora'],
     'Instalando a nova versão… o Lorota abre de novo sozinho em instantes.': ['Installing the new version… Lorota will reopen on its own in a moment.', 'Instalando la nueva versión… Lorota se abrirá solo en un instante.'],
@@ -283,6 +296,7 @@
     [/^Os próximos arquivos vão para (.+)$/, (m, i) => [`Next files go to ${m[1]}`, `Los próximos archivos van a ${m[1]}`][i]],
     [/^(.+) \(clique para abrir\)$/, (m, i) => [`${m[1]} (click to open)`, `${m[1]} (clic para abrir)`][i]],
     [/^YouTube pediu pausa, tentando de novo em (\d+)s$/, (m, i) => [`YouTube asked for a break, retrying in ${m[1]}s`, `YouTube pidió una pausa, reintentando en ${m[1]}s`][i]],
+    [/^Novidades da v$/, (m, i) => ["What's new in v", 'Novedades de la v'][i]],
     [/^Tudo pronto: (\d+) arquivos?$/, (m, i) => [`All done: ${m[1]} file${m[1] === '1' ? '' : 's'}`, `Todo listo: ${m[1]} archivo${m[1] === '1' ? '' : 's'}`][i]],
   ];
 
