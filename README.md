@@ -5,7 +5,7 @@
 <h1 align="center">Lorota Converter</h1>
 
 <p align="center">
-  App desktop para Windows e Mac que transforma links do YouTube, Spotify, SoundCloud, Bandcamp e +1000 sites em <b>MP3</b>, <b>M4A</b>, <b>FLAC</b>, <b>WAV</b> ou <b>vídeo</b>. Tem estúdio de edição e preparação de <b>set de DJ</b> direto para o pendrive.
+  App desktop para Windows e Mac para converter, editar e organizar suas músicas e vídeos em <b>MP3</b>, <b>M4A</b>, <b>FLAC</b>, <b>WAV</b> ou <b>vídeo</b>. Tem estúdio de edição e preparação de <b>set de DJ</b> direto para o pendrive.
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 
 ## Funcionalidades
 
-- **Busca pelo nome**: não tem o link? Digite o nome da música e escolha entre os 6 primeiros resultados do YouTube.
+- **Busca pelo nome**: não tem o link? Digite o nome da música e escolha entre os primeiros resultados.
 - **Áudio MP3**: 128, 192, 256 ou 320 kbps, com capa, título e artista embutidos.
 - **Áudio M4A (AAC)**: o formato do iPhone e do Apple Music, com capa.
 - **Áudio FLAC**: sem perda de qualidade, com capa e etiquetas (menor que o WAV).
@@ -35,7 +35,7 @@
 - **Vídeo** em **MP4, MOV, MKV, WEBM ou AVI**, com resolução **Máx, 1080p, 720p ou 480p**.
   - Dá preferência a H.264 + AAC, que abrem em qualquer player. MP4, MOV e MKV saem sem recodificar, então não perdem qualidade.
 - **Você escolhe onde salvar**: em "📂 Salvar em", clique em **Trocar pasta** e os arquivos prontos vão direto para lá, sem sobrescrever nada que já exista. O botão **Padrão** volta para a pasta `downloads` do app.
-- **Links do Spotify**: o áudio do Spotify é protegido, então o app lê o nome, o artista, o álbum e a capa da página pública da música, acha a mesma faixa no YouTube e grava os dados e a capa do Spotify no MP3. Funciona com links de **música**, **playlist** e **álbum**. Uma playlist ou um álbum viram um item por música na lista; a lista de faixas vem da página pública de "incorporar" do Spotify, que mostra até cerca de 100 faixas.
+- **Links de música, playlist e álbum**: uma playlist ou um álbum viram um item por música na lista, com nome, artista, álbum e capa gravados no arquivo.
 - **Abas**: **⬇️ Converter**, para baixar vários links de uma vez, **🎛️ Estúdio**, para editar, **🎧 DJ**, para mixar, e **💜 Apoie**, para apoiar o projeto com Pix.
 - **Estúdio com editor de áudio**: cole o link, escolha MP3 ou WAV, e o app converte e já abre a mesa de edição. Também dá para abrir uma música que já está na lista (ou clicar em **✂️ Editar** num item da aba Converter). O editor:
   - mostra a onda da música, com zoom pela rodinha do mouse, e toca a partir de qualquer ponto;
@@ -53,7 +53,7 @@
   - player do vídeo e linha do tempo com miniaturas e a onda do som;
   - **manter** ou **apagar** um trecho, com **corte rápido** opcional (sem recodificar, na hora);
   - **fade** de entrada e saída na imagem e no som, **volume**, **normalizar** e **tirar o som**;
-  - **girar 90°** e recortar em **vertical 9:16** (Reels, TikTok, Shorts) ou **quadrado 1:1**, com prévia na tela;
+  - **girar 90°** e recortar em **vertical 9:16** (para as redes) ou **quadrado 1:1**, com prévia na tela;
   - **vertical com fundo**: o vídeo inteiro no meio e ele mesmo desfocado atrás, sem cortar nada;
   - **Salvar GIF** do trecho (até 20 s), com paleta própria para ficar bonito e leve;
   - **Salvar só o áudio (MP3)** do trecho;
@@ -81,7 +81,7 @@
   - na janela do app, você escolhe uma pasta e os arquivos são copiados para lá;
   - no navegador, vem tudo num `.zip`.
   - A lista fica salva entre uma abertura e outra, e os itens já baixados ganham a marca "✓ baixado".
-  - Se o YouTube barrar por excesso de pedidos, o app espera e tenta de novo sozinho. Também há um botão **Tentar de novo** em cada item com erro.
+  - Se o site de origem barrar por excesso de pedidos, o app espera e tenta de novo sozinho. Também há um botão **Tentar de novo** em cada item com erro.
 - **Fonte de maior qualidade**: sempre escolhe a faixa de áudio de maior bitrate disponível.
 - **Janela nativa**: não abre o navegador. Usa o WebView2 que já vem no Windows 10/11.
 - **Executável portátil**: um `.exe` que roda em qualquer PC Windows, sem instalar Python.
