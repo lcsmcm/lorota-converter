@@ -37,7 +37,7 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
 
-APP_VERSION = "1.9.0"
+APP_VERSION = "2.0.0"
 REPO = "lcsmcm/lorota-converter"
 FROZEN = getattr(sys, "frozen", False)  # rodando como .exe/.app (PyInstaller)
 IS_WIN = sys.platform == "win32"
@@ -657,7 +657,9 @@ def normalize_audio(path: Path, fmt: str, quality: str = "320") -> float:
 def find_done(url: str, fmt: str) -> dict | None:
     """Já baixou esse mesmo link nesse formato (e o arquivo ainda existe)?"""
     with lock:
-        cands = [j for j in jobs.values() if j.get("url") == url and j.get("format") == fmt and j.get("status") == "pronto"]
+        # só downloads de verdade: cópias editadas (toque, trecho, sem voz…) guardam o link do original
+        cands = [j for j in jobs.values() if j.get("url") == url and j.get("format") == fmt and j.get("status") == "pronto"
+                 and not j.get("edited_from") and not j.get("imported")]
     return next((j for j in cands if job_path(j).exists()), None)
 
 
