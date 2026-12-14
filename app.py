@@ -61,6 +61,7 @@ else:
 DOWNLOADS.mkdir(parents=True, exist_ok=True)
 
 BROWSER_MODE = "--browser" in sys.argv  # modo antigo: abre no navegador, porta fixa 5000
+MINIMIZED = "--minimizado" in sys.argv  # aberto junto com o Windows: começa escondido, perto do relógio
 
 def find_ffmpeg() -> str | None:
     """ffmpeg ao lado do .exe (ou dentro do .app) tem prioridade; senão, o do PATH."""
@@ -504,6 +505,7 @@ def _run_job(job_id: str, url: str, quality: str, fmt: str, res: str = "1080"):
             size=dest.stat().st_size,
             format=fmt,
         )
+        log_history(job_id)
     except Exception as e:  # noqa: BLE001
         msg = str(e).replace("\x1b[0;31m", "").replace("\x1b[0m", "").replace("ERROR: ", "")
         update(job_id, status="erro", error=friendly_error(msg))
@@ -679,6 +681,166 @@ def search():
                     "channel": e.get("channel") or e.get("uploader") or "", "duration": e.get("duration") or 0,
                     "views": e.get("view_count") or 0, "thumb": (thumbs[0]["url"] if thumbs else f"https://i.ytimg.com/vi/{e['id']}/mqdefault.jpg")})
     return jsonify(results=out)
+
+
+HISTORY_FILE = DOWNLOADS / "historico.jsonl"
+_hist_lock = threading.Lock()
+
+
+def source_of(url: str) -> str:
+    u = (url or "").lower()
+    for key, name in (("spotify", "Spotify"), ("youtu", "YouTube"), ("soundcloud", "SoundCloud"), ("bandcamp", "Bandcamp"),
+                      ("instagram", "Instagram"), ("tiktok", "TikTok"), ("twitter", "X/Twitter"), ("x.com", "X/Twitter"),
+                      ("facebook", "Facebook"), ("vimeo", "Vimeo")):
+        if key in u:
+            return name
+    return "Outros"
+
+
+def history_row(j: dict) -> dict:
+    up = (j.get("uploader") or "").replace(" · via Spotify", "")
+    return {"t": round(j.get("created") or time.time()), "title": (j.get("title") or j.get("file") or "")[:200],
+            "artist": up[:100], "format": j.get("format") or "mp3", "size": j.get("size") or 0,
+            "url": j.get("url") or "", "src": source_of(j.get("url") or ""), "thumb": j.get("thumbnail") or ""}
+
+
+def log_history(job_id: str):
+    """Guarda cada conversão (mesmo se depois sair da lista) para o histórico e os números."""
+    j = dict(jobs.get(job_id) or {})
+    if not j.get("url"):
+        return
+    try:
+        with _hist_lock, HISTORY_FILE.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(history_row(j), ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def read_history() -> list[dict]:
+    with _hist_lock:
+        if not HISTORY_FILE.exists():
+            # primeira vez: começa com o que já está na lista
+            with lock:
+                seed = [history_row(j) for j in jobs.values() if j.get("status") == "pronto" and j.get("url") and not j.get("imported")
+                        and not j.get("edited_from")]
+            seed.sort(key=lambda r: r["t"])
+            try:
+                HISTORY_FILE.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in seed), encoding="utf-8")
+            except OSError:
+                return seed
+        rows = []
+        for line in HISTORY_FILE.read_text(encoding="utf-8", errors="ignore").splitlines():
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                continue
+        return rows
+
+
+@app.get("/api/history")
+def history():
+    rows = read_history()
+    by = lambda key: sorted(((k, sum(1 for r in rows if r.get(key) == k)) for k in {r.get(key) for r in rows}), key=lambda x: -x[1])
+    artists: dict = {}
+    for r in rows:
+        a = (r.get("artist") or "").strip()
+        if a and a not in ("Do computador",):
+            artists[a] = artists.get(a, 0) + 1
+    now = time.localtime()
+    months = []
+    for i in range(5, -1, -1):  # últimos 6 meses
+        y, m = now.tm_year, now.tm_mon - i
+        while m <= 0:
+            y, m = y - 1, m + 12
+        n = sum(1 for r in rows if time.localtime(r.get("t", 0))[:2] == (y, m))
+        months.append({"y": y, "m": m, "n": n})
+    stats = {"total": len(rows), "bytes": sum(r.get("size") or 0 for r in rows), "formats": by("format"), "sources": by("src"),
+             "artists": sorted(artists.items(), key=lambda x: -x[1])[:5], "months": months,
+             "since": min((r.get("t", 0) for r in rows), default=0)}
+    return jsonify(stats=stats, items=rows[::-1][:3000])
+
+
+@app.delete("/api/history")
+def clear_history():
+    if request.headers.get("X-Lorota") != "1":
+        return jsonify(error="Pedido inválido."), 400
+    with _hist_lock:
+        HISTORY_FILE.write_text("", encoding="utf-8")
+    return jsonify(ok=True)
+
+
+# ---------- aviso do sistema (notificação) ----------
+def notify_os(title: str, body: str):
+    """Notificação do Windows (ou do Mac) — por exemplo, quando a playlist inteira terminou."""
+    title, body = title[:80], body[:200]
+    try:
+        if IS_WIN:
+            icon = (RES_DIR / "docs" / "icon.ico")
+            esc = lambda x: html.escape(x).replace("'", "''")
+            script = (
+                # registra o nome e o ícone do app para o Windows mostrar o aviso (sem precisar de atalho)
+                f"$k = 'HKCU:\\Software\\Classes\\AppUserModelId\\{APP_ID}'; "
+                "if (-not (Test-Path $k)) { New-Item -Path $k -Force | Out-Null }; "
+                "Set-ItemProperty -Path $k -Name DisplayName -Value 'Lorota Converter'; "
+                + (f"Set-ItemProperty -Path $k -Name IconUri -Value '{str(icon)}'; " if icon.exists() else "")
+                + "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; "
+                "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null; "
+                "$x = New-Object Windows.Data.Xml.Dom.XmlDocument; "
+                f"$x.LoadXml('<toast><visual><binding template=\"ToastGeneric\"><text>{esc(title)}</text><text>{esc(body)}</text></binding></visual></toast>'); "
+                f"[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{APP_ID}').Show([Windows.UI.Notifications.ToastNotification]::new($x))"
+            )
+            subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                           creationflags=subprocess.CREATE_NO_WINDOW, timeout=20, capture_output=True)
+        elif IS_MAC:
+            q = lambda x: x.replace("\\", "").replace('"', "'")
+            subprocess.run(["osascript", "-e", f'display notification "{q(body)}" with title "{q(title)}"'], timeout=10)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+@app.post("/api/notify")
+def notify():
+    data = request.get_json(force=True)
+    threading.Thread(target=notify_os, args=(str(data.get("title") or "Lorota Converter"), str(data.get("body") or "")), daemon=True).start()
+    return jsonify(ok=True)
+
+
+# ---------- abrir junto com o Windows ----------
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def autostart_cmd() -> str:
+    return f'"{sys.executable}" --minimizado'
+
+
+@app.get("/api/autostart")
+def get_autostart():
+    if not (IS_WIN and FROZEN):
+        return jsonify(supported=False, on=False)
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            val, _ = winreg.QueryValueEx(k, "Lorota Converter")
+        return jsonify(supported=True, on=bool(val))
+    except OSError:
+        return jsonify(supported=True, on=False)
+
+
+@app.post("/api/autostart")
+def set_autostart():
+    if not (IS_WIN and FROZEN):
+        return jsonify(error="Só funciona no app instalado no Windows."), 400
+    import winreg
+    on = bool(request.get_json(force=True).get("on"))
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+        if on:
+            winreg.SetValueEx(k, "Lorota Converter", 0, winreg.REG_SZ, autostart_cmd())
+        else:
+            try:
+                winreg.DeleteValue(k, "Lorota Converter")
+            except OSError:
+                pass
+    return get_autostart()
 
 
 @app.get("/")
@@ -2460,6 +2622,27 @@ def set_window_icon(title: str):
     return found
 
 
+def start_tray(window):
+    """Ícone perto do relógio (quando o app abre junto com o Windows): clicar abre a janela."""
+    try:
+        import pystray
+        from PIL import Image
+    except Exception:  # noqa: BLE001
+        window.show()  # sem o ícone, não deixa a janela escondida para sempre
+        return None
+    img = Image.open(ICON_FILE) if ICON_FILE.exists() else Image.new("RGB", (64, 64), "#ff3d8b")
+
+    def show(*_):
+        window.show()
+        window.restore()
+
+    icon = pystray.Icon("Lorota Converter", img, "Lorota Converter",
+                        menu=pystray.Menu(pystray.MenuItem("Abrir o Lorota", show, default=True),
+                                          pystray.MenuItem("Sair", lambda *_: (icon.stop(), window.destroy()))))
+    threading.Thread(target=icon.run, daemon=True).start()
+    return icon
+
+
 def run_window():
     import webview  # pywebview: janela nativa (WebView2 no Windows, WebKit no Mac)
 
@@ -2478,12 +2661,17 @@ def run_window():
         height=860,
         min_size=(420, 600),
         background_color="#0d0716",
+        hidden=MINIMIZED,
     )
     def on_shown():
         set_window_icon("Lorota Converter")  # sem retornar nada: o pywebview não aceita lista aqui
 
     window.events.shown += on_shown
-    webview.start()  # bloqueia até fechar a janela; aí o programa encerra
+    tray = start_tray(window) if MINIMIZED else None
+    if tray:
+        window.events.closed += lambda: tray.stop()
+    # private_mode=False + pasta fixa: o que a página guarda (aba, cues, set, tema, idioma) continua depois de fechar
+    webview.start(private_mode=False, storage_path=str(DOWNLOADS / "_janela"))
 
 
 load_jobs()

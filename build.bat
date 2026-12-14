@@ -7,7 +7,7 @@ rem   versao.json            - versao atual (o app confere para avisar de atuali
 rem   Lorota Converter.zip   - versao portatil, sem instalar
 cd /d "%~dp0"
 if not exist .venv python -m venv .venv
-.venv\Scripts\python.exe -m pip install -q -U flask yt-dlp pywebview pyinstaller pillow qrcode numpy mutagen
+.venv\Scripts\python.exe -m pip install -q -U flask yt-dlp pywebview pyinstaller pillow qrcode numpy mutagen pystray
 if not exist build mkdir build
 .venv\Scripts\python.exe -I tools\make_icon.py build\icon.ico
 
