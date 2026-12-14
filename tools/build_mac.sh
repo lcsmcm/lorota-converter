@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 PY="${PYTHON:-python3}"
 
 [ -d .venv-mac ] || "$PY" -m venv .venv-mac
-.venv-mac/bin/python -m pip install -q -U flask yt-dlp pywebview pyinstaller pillow qrcode
+.venv-mac/bin/python -m pip install -q -U flask yt-dlp pywebview pyinstaller pillow qrcode numpy mutagen
 
 # ffmpeg e ffprobe prontos para Mac com chip Apple (arm64), sem precisar do Homebrew
 FF=build/mac-ffmpeg

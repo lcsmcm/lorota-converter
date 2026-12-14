@@ -415,6 +415,9 @@
   .pad:hover { background: rgba(255, 255, 255, .13); }
   .pad.loop.on { color: #13210a; border-color: transparent; background: var(--lime); }
   .pad.hot.set { border-color: var(--c); background: color-mix(in srgb, var(--c) 28%, transparent); }
+  .pad.fxb { font-size: 11.5px; }
+  .pad.fxb.on { color: #0d0716; border-color: transparent; background: linear-gradient(100deg, var(--violet), var(--cyan)); }
+  .dk-fx .fxamt { flex: 1.3; min-width: 0; accent-color: var(--cyan); }
   .dk-eq { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
   .kn { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .kn input { width: 100%; }
@@ -520,6 +523,187 @@
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+
+  /* ---------- DJ: preparar set ---------- */
+  .dj-modes { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+  .dj-modes .seg button { font-size: 14px; padding: 8px 16px; }
+  .dj-modes .pill { background: linear-gradient(100deg, var(--violet), var(--cyan)); }
+  .dj-modes button.on { color: #0d0716; }
+  .dj-modes-tip { color: var(--muted); font-size: 13px; }
+  .prep[hidden] { display: none; }
+  .prep { display: grid; grid-template-columns: 210px minmax(0, 1fr) 360px; gap: 12px; align-items: start; }
+  .prep .panel { padding: 14px; border-radius: 20px; animation: none; }
+  .pr-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .pr-h h3 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -.01em; }
+  .pr-h .sp { flex: 1; }
+  .pr-sets { position: sticky; top: 76px; grid-row: 1 / span 2; }
+  .pr-setitem { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 12px; cursor: pointer; border: 1px solid transparent;
+    transition: background .15s, border-color .15s; }
+  .pr-setitem:hover { background: rgba(255, 255, 255, .05); }
+  .pr-setitem.on { background: rgba(138, 92, 255, .16); border-color: rgba(138, 92, 255, .45); }
+  .pr-setitem.drop { border-color: var(--lime); background: rgba(184, 255, 92, .1); }
+  .pr-setitem .nm { flex: 1; min-width: 0; }
+  .pr-setitem b { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pr-setitem small { color: var(--muted); font-size: 11.5px; }
+  .pr-setitem .x { opacity: 0; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 4px; border-radius: 6px; }
+  .pr-setitem:hover .x { opacity: 1; }
+  .pr-setitem .x:hover { color: var(--err); background: rgba(255, 107, 122, .12); }
+  .pr-tip { color: #8f82a8; font-size: 11.5px; line-height: 1.45; margin: 12px 2px 0; }
+
+  .pr-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pr-name { flex: 1; min-width: 160px; font: inherit; font-size: 22px; font-weight: 800; letter-spacing: -.02em; color: var(--text); background: none;
+    border: 1px solid transparent; border-radius: 10px; padding: 4px 8px; margin-left: -8px; }
+  .pr-name:hover { border-color: var(--line); }
+  .pr-name:focus { outline: none; border-color: var(--violet); background: rgba(0, 0, 0, .2); }
+  .pr-acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pr-export { font-size: 14px; height: 38px; padding: 0 16px; display: flex; align-items: center; gap: 7px; }
+  .pr-stats { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12.5px; margin: 6px 0 10px; }
+  .pr-stats b { color: var(--text); font-weight: 700; }
+  .pr-tracks { min-height: 160px; border-radius: 14px; }
+  .pr-tracks.drag { outline: 2px dashed rgba(184, 255, 92, .5); outline-offset: 2px; }
+  .pr-empty { display: grid; place-items: center; text-align: center; min-height: 200px; color: var(--muted); font-size: 13.5px; line-height: 1.5;
+    border: 1.5px dashed var(--line); border-radius: 14px; padding: 20px; }
+  .pr-row { display: grid; grid-template-columns: 12px 20px 4px 38px minmax(0, 1fr) 46px 42px 28px 52px 36px 18px; gap: 7px; align-items: center;
+    padding: 6px 8px; border-radius: 11px; cursor: pointer; transition: background .12s; position: relative; }
+  .pr-row:hover { background: rgba(255, 255, 255, .05); }
+  .pr-row.sel { background: rgba(138, 92, 255, .18); }
+  .pr-row.playing .pr-n { color: var(--lime); }
+  .pr-row.dragging { opacity: .35; }
+  .pr-row.over-top::before, .pr-row.over-bot::after { content: ""; position: absolute; left: 6px; right: 6px; height: 2px; background: var(--lime);
+    border-radius: 2px; box-shadow: 0 0 8px var(--lime); }
+  .pr-row.over-top::before { top: -1px; } .pr-row.over-bot::after { bottom: -1px; }
+  .pr-grip { color: #5d5078; cursor: grab; font-size: 13px; text-align: center; user-select: none; }
+  .pr-n { color: var(--muted); font-size: 12.5px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .pr-tag { width: 4px; height: 30px; border-radius: 2px; background: transparent; }
+  .pr-row img, .pr-lrow img { width: 38px; height: 38px; border-radius: 8px; object-fit: cover; background: rgba(255, 255, 255, .06); }
+  .pr-ti { min-width: 0; }
+  .pr-ti b { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pr-ti small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pr-bpm { font-size: 13px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .pr-bpm.none, .pr-dur { color: var(--muted); font-weight: 600; }
+  .pr-dur { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+  .key { display: inline-block; min-width: 38px; text-align: center; font-size: 12px; font-weight: 800; padding: 3px 6px; border-radius: 7px; color: #0d0716; }
+  .key.none { background: rgba(255, 255, 255, .08); color: var(--muted); font-weight: 600; }
+  .nrg { display: flex; gap: 1.5px; align-items: flex-end; height: 16px; }
+  .nrg i { width: 4px; border-radius: 1px; background: rgba(255, 255, 255, .12); }
+  .nrg i.on { background: linear-gradient(var(--orange), var(--pink)); }
+  .stars { color: #5d5078; font-size: 12px; letter-spacing: -1px; white-space: nowrap; }
+  .stars .on { color: #ffd23c; }
+  .pr-del { border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 6px; font-size: 13px; opacity: 0; padding: 2px; }
+  .pr-row:hover .pr-del { opacity: 1; }
+  .pr-del:hover { color: var(--err); }
+  .pr-mix { display: flex; justify-content: center; gap: 6px; height: 14px; margin: -3px 0; position: relative; z-index: 1; pointer-events: none; }
+  .pr-mix span { font-size: 10.5px; font-weight: 700; padding: 0 7px; border-radius: 99px; line-height: 14px; background: #1c1229; border: 1px solid var(--line); }
+  .pr-mix .g { color: var(--lime); border-color: rgba(184, 255, 92, .35); }
+  .pr-mix .y { color: #ffd23c; border-color: rgba(255, 210, 60, .35); }
+  .pr-mix .r { color: var(--err); border-color: rgba(255, 107, 122, .4); }
+
+  .pr-lib { position: sticky; top: 76px; grid-column: 3; grid-row: 1 / span 2; display: flex; flex-direction: column; max-height: calc(100vh - 96px); }
+  .pr-libtools { display: flex; gap: 6px; }
+  .pr-libtools input, .pr-libtools select, .pr-urlf input { font: inherit; font-size: 13px; color: var(--text); background: rgba(0, 0, 0, .25);
+    border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; min-width: 0; }
+  .pr-libtools input { flex: 1; }
+  .pr-libtools select option { background: #1c1229; }
+  .pr-chips { display: flex; gap: 6px; margin: 8px 0; flex-wrap: wrap; }
+  .chipb { font: inherit; font-size: 12px; font-weight: 700; color: var(--muted); background: rgba(255, 255, 255, .05); border: 1px solid var(--line);
+    border-radius: 99px; padding: 4px 10px; cursor: pointer; }
+  .chipb.on { color: #0d0716; background: var(--lime); border-color: var(--lime); }
+  .chipb:disabled { opacity: .4; cursor: default; }
+  .pr-libadd { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .pr-urlf { flex: 1 1 100%; display: flex; }
+  .pr-urlf input { flex: 1; }
+  .pr-liblist { overflow-y: auto; margin: 0 -6px; padding: 0 6px; min-height: 120px; }
+  .pr-lrow { display: grid; grid-template-columns: 38px minmax(0, 1fr) 40px 42px 26px; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 10px; cursor: grab; }
+  .pr-lrow:hover { background: rgba(255, 255, 255, .05); }
+  .pr-lrow.wait { opacity: .45; cursor: default; }
+  .pr-lrow.inset .pr-ti b::after { content: " ✓"; color: var(--lime); }
+  .pr-lrow.fit { background: rgba(184, 255, 92, .06); }
+  .pr-add { width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255, 255, 255, .06); color: var(--text);
+    cursor: pointer; font-size: 16px; line-height: 1; }
+  .pr-add:hover { background: var(--lime); color: #0d0716; border-color: var(--lime); }
+  .pr-add:disabled { opacity: .3; cursor: default; background: none; color: var(--muted); }
+
+  .pr-ed { grid-column: 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .pr-ed[hidden] { display: none; }
+  .pr-edh { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .pr-edh img { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; background: rgba(255, 255, 255, .06); }
+  .pr-edh .pr-ti b { font-size: 16px; }
+  .pr-play { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 0; cursor: pointer; font-size: 17px; color: #0d0716;
+    background: var(--lime); box-shadow: 0 6px 20px -8px var(--lime); }
+  .pr-time { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pr-wave { position: relative; height: 112px; border-radius: 12px; background: rgba(0, 0, 0, .3); border: 1px solid var(--line); overflow: hidden; cursor: pointer; }
+  .pr-wave canvas { width: 100%; height: 100%; display: block; }
+  .pr-pads { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+  .cpad { position: relative; height: 46px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); color: var(--muted);
+    font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; text-align: left; padding: 5px 8px; overflow: hidden; transition: transform .1s, filter .15s; }
+  .cpad:hover { filter: brightness(1.2); }
+  .cpad:active { transform: scale(.96); }
+  .cpad.set { color: #0d0716; border-color: transparent; }
+  .cpad small { display: block; font-size: 10.5px; font-weight: 700; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cpad .px { position: absolute; top: 2px; right: 4px; font-size: 11px; opacity: 0; }
+  .cpad.set:hover .px { opacity: .7; }
+  .pr-hint { color: #8f82a8; font-size: 11.5px; margin: 8px 2px 0; }
+  .pr-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 16px; align-items: start; }
+  .pr-fld { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .pr-fld input[type=text], .pr-fld select, .pr-fld input:not([type]) { font: inherit; font-size: 13.5px; font-weight: 500; color: var(--text); background: rgba(0, 0, 0, .25);
+    border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; }
+  .pr-fld select option { background: #1c1229; }
+  .pr-inline { display: flex; align-items: center; gap: 8px; }
+  .pr-stars button { border: 0; background: none; font-size: 19px; color: #4a3f60; cursor: pointer; padding: 0 1px; }
+  .pr-stars button.on { color: #ffd23c; }
+  .pr-colors { display: flex; gap: 6px; }
+  .pr-colors button { width: 20px; height: 20px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+  .pr-colors button.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .25); }
+  .pr-colors .none { background: transparent; border: 1.5px dashed #5d5078; }
+  .pr-fld input[type=range] { accent-color: var(--orange); }
+
+  .pr-modal { position: fixed; inset: 0; z-index: 60; background: rgba(6, 3, 12, .72); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 20px; }
+  .pr-modal[hidden] { display: none; }
+  .pr-dlg { width: min(560px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; background: #170e24; border-radius: 22px; padding: 22px; animation: fadeUp .3s both; }
+  .pr-dlg h3 { margin: 0 0 4px; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+  .pr-dlg > p { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+  .pr-drives { display: grid; gap: 8px; margin-bottom: 10px; }
+  .pr-drive { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, .03);
+    cursor: pointer; text-align: left; font: inherit; color: var(--text); }
+  .pr-drive:hover { background: rgba(255, 255, 255, .06); }
+  .pr-drive.on { border-color: var(--lime); background: rgba(184, 255, 92, .08); }
+  .pr-drive .ic { font-size: 22px; }
+  .pr-drive .nm { flex: 1; min-width: 0; }
+  .pr-drive b { display: block; font-size: 14px; }
+  .pr-drive small { color: var(--muted); font-size: 12px; }
+  .pr-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .08); overflow: hidden; margin-top: 5px; }
+  .pr-bar i { display: block; height: 100%; background: var(--grad); border-radius: 3px; transition: width .3s; }
+  .pr-opts { display: grid; gap: 4px; margin: 12px 0; }
+  .pr-opt { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; padding: 6px 4px; cursor: pointer; }
+  .pr-opt input { accent-color: var(--lime); width: 16px !important; height: 16px; margin: 2px 0 0; flex: none; padding: 0; }
+  .pr-opt > span { flex: 1; text-align: left; }
+  .pr-opt small { display: block; color: var(--muted); font-size: 12px; }
+  .pr-setpick { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pr-dlgbtns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; align-items: center; }
+  .pr-dlgbtns .go { height: 42px; font-size: 15px; }
+  .pr-need { font-size: 12.5px; color: var(--muted); flex: 1; }
+  .pr-need.bad { color: var(--err); }
+  .pr-progress { height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .08); overflow: hidden; margin: 18px 0 8px; }
+  .pr-progress i { display: block; height: 100%; width: 0; background: var(--grad); transition: width .25s; }
+  .pr-steps { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pr-tips { display: grid; gap: 8px; margin-top: 14px; }
+  .pr-tips p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; padding: 9px 12px; border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+  .pr-tips b { color: var(--text); }
+
+  @media (max-width: 1100px) {
+    .prep { grid-template-columns: 190px minmax(0, 1fr); }
+    .pr-lib { grid-column: 1 / -1; grid-row: auto; position: static; max-height: 460px; }
+    .pr-sets { grid-row: 1; }
+  }
+  @media (max-width: 760px) {
+    .prep { grid-template-columns: 1fr; }
+    .pr-sets { position: static; }
+    .pr-ed { grid-column: 1; }
+    .pr-row { grid-template-columns: 14px 20px 4px 34px minmax(0, 1fr) 44px 40px 22px; }
+    .pr-row .nrg, .pr-row .stars, .pr-row .pr-dur { display: none; }
+    .pr-ed { grid-template-columns: 1fr; }
+    .pr-pads { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
 </style>
 </head>
@@ -659,6 +843,128 @@
   </div>
 
   <div id="tabDJ" data-tab hidden>
+    <div class="dj-modes">
+      <div class="seg" id="djMode" role="tablist" aria-label="Modo do DJ">
+        <span class="pill"></span>
+        <button type="button" data-v="prep" class="on">Preparar set</button>
+        <button type="button" data-v="mix">Testar mix</button>
+      </div>
+      <span class="dj-modes-tip" id="djModeTip">Monte o set, marque as músicas e mande pro pendrive na ordem certa.</span>
+    </div>
+
+    <section class="prep" id="djPrep">
+      <aside class="panel pr-sets">
+        <div class="pr-h"><h3>Sets</h3><span class="sp"></span><button type="button" class="mini" id="prNew">+ Novo</button></div>
+        <div id="prSetList"></div>
+        <p class="pr-tip">Arraste músicas da biblioteca para o set, ou para um set desta lista.</p>
+      </aside>
+
+      <section class="panel pr-set">
+        <div class="pr-top">
+          <input id="prName" class="pr-name" maxlength="60" aria-label="Nome do set" spellcheck="false">
+          <div class="pr-acts">
+            <button type="button" class="mini" id="prOrder" title="Reorganiza para as músicas combinarem em tom, BPM e energia (a primeira fica no lugar)">✨ Sugerir ordem</button>
+            <button type="button" class="mini" id="prTest" title="Abre a música escolhida e a próxima nos decks para ouvir a passagem">🎧 Testar passagem</button>
+            <button type="button" class="go pr-export" id="prExport">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M9 3h6v6h3l-6 7-6-7h3zM5 20h14"/></svg>Mandar pro pendrive</button>
+          </div>
+        </div>
+        <div class="pr-stats" id="prStats"></div>
+        <div class="pr-tracks" id="prTracks"></div>
+      </section>
+
+      <section class="panel pr-lib">
+        <div class="pr-h"><h3>Biblioteca</h3><span class="sp"></span><button type="button" class="mini" id="prAnalyze" title="Descobre BPM, tom e energia das músicas que ainda não têm">Analisar</button></div>
+        <div class="pr-libadd">
+          <button type="button" class="mini" id="prFiles" title="Escolher músicas do computador">📂 Músicas</button>
+          <button type="button" class="mini" id="prFolder" title="Trazer todas as músicas de uma pasta (e subpastas)">🗂️ Pasta inteira</button>
+          <form class="pr-urlf" id="prUrlF"><input id="prUrl" type="url" placeholder="ou cole um link (música, playlist, álbum)…" autocomplete="off"></form>
+        </div>
+        <div class="pr-libtools">
+          <input id="prQ" type="search" placeholder="Buscar nome, artista, tom (8A)…" autocomplete="off" aria-label="Buscar na biblioteca">
+          <select id="prSort" aria-label="Ordenar">
+            <option value="recent">Recentes</option><option value="name">Nome</option><option value="bpm">BPM</option>
+            <option value="key">Tom</option><option value="energy">Energia</option><option value="rating">Nota</option>
+          </select>
+        </div>
+        <div class="pr-chips">
+          <button type="button" class="chipb" id="prMatch" title="Mostra só as que combinam (tom vizinho e BPM parecido) com a música escolhida">Combina com a escolhida</button>
+          <button type="button" class="chipb" id="prOut" title="Esconde as que já estão no set">Fora do set</button>
+        </div>
+        <div class="pr-liblist" id="prLib"></div>
+      </section>
+
+      <section class="panel pr-ed" id="prEd" hidden>
+        <div>
+          <div class="pr-edh">
+            <button type="button" class="pr-play" id="prPlay" title="Tocar / pausar (espaço)">▶</button>
+            <img id="prEdImg" alt="">
+            <div class="pr-ti"><b id="prEdTitle"></b><small id="prEdSub"></small></div>
+            <span class="sp" style="flex:1"></span>
+            <span class="pr-time" id="prTime">0:00 / 0:00</span>
+          </div>
+          <div class="pr-wave" id="prWaveBox"><canvas id="prWave"></canvas></div>
+          <div class="pr-pads" id="prPads"></div>
+          <p class="pr-hint">Cues: clique num botão vazio (ou tecle 1 a 8) para marcar o ponto onde a música está; clique de novo para pular até ele. Dois cliques renomeiam, botão direito apaga. Vão pro Rekordbox e pro Serato.</p>
+        </div>
+        <div class="pr-side">
+          <div class="pr-fld">Nota<div class="pr-stars" id="prStars"></div></div>
+          <div class="pr-fld">Cor<div class="pr-colors" id="prColors"></div></div>
+          <label class="pr-fld">Energia <span id="prNrgTxt"></span><input type="range" id="prNrg" min="1" max="10" step="1"></label>
+          <div class="pr-inline">
+            <label class="pr-fld" style="flex:1">Tom<select id="prKey"></select></label>
+            <label class="pr-fld" style="flex:1">BPM<span class="pr-inline"><b id="prBpm" style="color:var(--text);font-size:15px">–</b>
+              <button type="button" class="mini" id="prBpmHalf" title="Metade">÷2</button><button type="button" class="mini" id="prBpmDbl" title="Dobro">×2</button></span></label>
+          </div>
+          <label class="pr-fld">Comentário<input id="prCmt" maxlength="200" placeholder="ex.: abre a pista, vocal forte…"></label>
+        </div>
+      </section>
+    </section>
+
+    <div class="pr-modal" id="prModal" hidden>
+      <div class="pr-dlg">
+        <div id="prS1">
+          <h3>Mandar pro pendrive</h3>
+          <p>As músicas são copiadas na ordem do set, com o número na frente (01, 02…), que é como os CDJs e players mostram.</p>
+          <div class="pr-drives" id="prDrives"></div>
+          <div class="pr-inline" style="margin-bottom:6px">
+            <button type="button" class="mini" id="prRescan">↻ Procurar de novo</button>
+            <button type="button" class="mini" id="prPickDir">📁 Escolher outra pasta…</button>
+          </div>
+          <label class="pr-fld" id="prDestFld" hidden>Pasta de destino<input id="prDest" placeholder="ex.: E:\"></label>
+          <div class="pr-fld" style="margin-top:10px">Sets que vão<div class="pr-setpick" id="prSetPick"></div></div>
+          <label class="pr-fld" id="prFolderFld" style="margin-top:10px">Nome da pasta no pendrive<input id="prFolderName" maxlength="60"></label>
+          <div class="pr-opts">
+            <label class="pr-opt"><input type="checkbox" id="prOptNum" checked><span>Numerar na ordem do set<small>01 - Artista - Música.mp3, 02 - …</small></span></label>
+            <label class="pr-opt"><input type="checkbox" id="prOptTags" checked><span>Gravar BPM, tom, nota e cues nas músicas<small>O Rekordbox, o Serato e o Traktor leem direto do arquivo (as originais não mudam)</small></span></label>
+            <label class="pr-opt"><input type="checkbox" id="prOptXml" checked><span>Arquivo para o Rekordbox (rekordbox.xml)<small>Traz os sets com cues e grade de batidas para exportar no formato dos CDJs</small></span></label>
+            <label class="pr-opt"><input type="checkbox" id="prOptM3u" checked><span>Playlist .m3u8 em cada pasta<small>Para players, VirtualDJ e celular</small></span></label>
+          </div>
+          <div class="pr-dlgbtns">
+            <span class="pr-need" id="prNeed"></span>
+            <button type="button" class="mini" id="prCancel">Cancelar</button>
+            <button type="button" class="go" id="prGo">Copiar</button>
+          </div>
+        </div>
+        <div id="prS2" hidden>
+          <h3>Copiando…</h3>
+          <div class="pr-progress"><i id="prProg"></i></div>
+          <div class="pr-steps" id="prStep"></div>
+          <p class="pr-hint">Não tire o pendrive até terminar.</p>
+        </div>
+        <div id="prS3" class="pr-done" hidden>
+          <h3 id="prDoneT">Pronto!</h3>
+          <p id="prDoneP" style="color:var(--muted);font-size:13.5px;margin:6px 0 0"></p>
+          <div class="pr-tips" id="prDoneTips"></div>
+          <div class="pr-dlgbtns">
+            <button type="button" class="mini" id="prOpen">📁 Abrir pasta</button>
+            <button type="button" class="go" id="prClose">Fechar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="djMix" hidden>
     <section class="dj-wrap">
       <div class="deck" data-d="A"></div>
       <div class="mixer">
@@ -693,6 +999,7 @@
       <ul id="djLib"></ul>
       <p class="dj-tip">Arraste uma música para um deck (ou clique em A / B). Os links colados aqui viram MP3 320 e aparecem também na aba Converter.</p>
     </section>
+    </div>
   </div>
 
   <div id="tabApoie" data-tab hidden>
@@ -1615,7 +1922,8 @@ function showTab(name) {
   dispatchEvent(new Event('resize'));  // reposiciona os seletores e a onda da aba que apareceu
   if (name === 'studio') fillRecent();
   else ed.audio?.pause();
-  if (name === 'dj') { initDJ(); refreshLibrary(); djDraw(); }
+  if (name === 'dj') setTimeout(() => setDjMode(djModeNow));  // depois que o script inteiro carregou
+  else window.prepPause?.();
   if (name === 'apoie' && !apoie.code) loadPix();
 }
 tabSeg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.v)));
@@ -1722,6 +2030,8 @@ document.getElementById('sf').addEventListener('submit', e => { e.preventDefault
 // ---------- DJ ----------
 const DJ_FMT = new Set(['mp3', 'wav']);
 const LOOPS = [0.5, 1, 2, 4, 8, 16];
+const FX_LIST = [['echo', 'Eco', 'Eco no tempo da música (3/4 de batida). Desligou, o rastro continua'], ['rev', 'Reverb', 'Ambiente de salão'],
+  ['fl', 'Flanger', 'Som de avião passando'], ['crush', 'Corte', 'Picota o som no ritmo (1/4 de batida)']];
 const RANGES = [0.08, 0.16, 0.5];
 const CUE_COLORS = ['#ff3d8b', '#ffa53b', '#b8ff5c', '#2fe0d0'];
 const WAVE_SPAN = 6;  // segundos de música visíveis na onda de perto
@@ -1757,9 +2067,58 @@ function buildChain(d) {
   d.lp = bq('lowpass', ctx.sampleRate / 2, 0.7); d.hp = bq('highpass', 10, 0.7);
   d.vol = ctx.createGain(); d.xf = ctx.createGain();
   d.an = ctx.createAnalyser(); d.an.fftSize = 1024; d.buf = new Float32Array(d.an.fftSize);
-  src.connect(d.lo); d.lo.connect(d.mid); d.mid.connect(d.hi); d.hi.connect(d.lp); d.lp.connect(d.hp); d.hp.connect(d.vol);
+  src.connect(d.lo); d.lo.connect(d.mid); d.mid.connect(d.hi); d.hi.connect(d.lp); d.lp.connect(d.hp); buildFx(d);
   d.vol.connect(d.an); d.vol.connect(d.xf); d.xf.connect(dj.master);
-  ['lo', 'mid', 'hi'].forEach(k => setEq(d, k)); setFilter(d); setVol(d);
+  ['lo', 'mid', 'hi'].forEach(k => setEq(d, k)); setFilter(d); setVol(d); setFx(d);
+}
+// efeitos: o som seco segue normal e cada efeito entra por um caminho paralelo (o "molhado")
+function makeImpulse(ctx, secs) {
+  const len = ctx.sampleRate * secs, buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const ch = buf.getChannelData(c);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+  }
+  return buf;
+}
+function buildFx(d) {
+  const ctx = dj.ctx, g = v => { const n = ctx.createGain(); n.gain.value = v; return n; };
+  d.dry = g(1); d.wet = g(0);
+  d.hp.connect(d.dry); d.dry.connect(d.vol); d.wet.connect(d.vol);
+  // eco: atraso com realimentação (e um pouco abafado a cada volta)
+  d.echoIn = g(0); d.echo = ctx.createDelay(4); d.echoFb = g(0.48);
+  const elp = ctx.createBiquadFilter(); elp.type = 'lowpass'; elp.frequency.value = 3200;
+  d.hp.connect(d.echoIn); d.echoIn.connect(d.echo); d.echo.connect(elp); elp.connect(d.echoFb); d.echoFb.connect(d.echo); d.echo.connect(d.wet);
+  // reverb: sala gerada na hora
+  d.revIn = g(0); d.rev = ctx.createConvolver(); d.rev.buffer = dj.impulse ||= makeImpulse(ctx, 2.6);
+  d.hp.connect(d.revIn); d.revIn.connect(d.rev); d.rev.connect(d.wet);
+  // flanger: atraso curtinho que vai e volta
+  d.flIn = g(0); d.fl = ctx.createDelay(0.05); d.fl.delayTime.value = 0.004; d.flFb = g(0.62);
+  const lfo = ctx.createOscillator(), depth = g(0.0032); lfo.frequency.value = 0.18; lfo.connect(depth); depth.connect(d.fl.delayTime); lfo.start();
+  d.hp.connect(d.flIn); d.flIn.connect(d.fl); d.fl.connect(d.flFb); d.flFb.connect(d.fl); d.fl.connect(d.wet);
+  // corte (gate): liga e desliga o som em 1/4 de batida
+  d.gate = g(1); d.gateLfo = null;
+  d.dry.disconnect(); d.dry.connect(d.gate); d.gate.connect(d.vol);
+}
+function setFx(d) {
+  if (!dj.ctx || !d.dry) return;
+  const k = d.fx, amt = +d.q('.fxamt').value, t = dj.ctx.currentTime;
+  const beat = 60 / ((d.bpm || 120) * (d.audio.playbackRate || 1));
+  d.echo.delayTime.setTargetAtTime(Math.min(3.9, beat * 0.75), t, 0.02);
+  ramp(d.echoIn.gain, k === 'echo' ? 1 : 0);
+  ramp(d.revIn.gain, k === 'rev' ? 1 : 0);
+  ramp(d.flIn.gain, k === 'fl' ? 1 : 0);
+  // ao desligar eco/reverb, o molhado some devagar (o rastro termina natural)
+  d.wet.gain.setTargetAtTime(k && k !== 'crush' ? amt * (k === 'fl' ? 0.8 : 0.9) : 0, t, k ? 0.02 : 0.6);
+  ramp(d.dry.gain, k === 'rev' ? 1 - amt * 0.3 : k === 'fl' ? 1 - amt * 0.4 : 1);
+  if (d.gateLfo) { d.gateLfo.stop(); d.gateLfo.disconnect(); d.gateLfo = null; }
+  d.gate.gain.cancelScheduledValues(t);
+  if (k === 'crush') {  // onda quadrada no ritmo controlando o volume
+    const osc = dj.ctx.createOscillator(), depth = dj.ctx.createGain();
+    osc.type = 'square'; osc.frequency.value = 2 / beat;  // liga e desliga a cada 1/4 de batida
+    depth.gain.value = amt / 2; d.gate.gain.setValueAtTime(1 - amt / 2, t);
+    osc.connect(depth); depth.connect(d.gate.gain); osc.start(); d.gateLfo = osc;
+  } else ramp(d.gate.gain, 1);
+  d.el.querySelectorAll('.fxb').forEach(b => b.classList.toggle('on', b.dataset.fx === k));
 }
 const ramp = (param, v) => param.setTargetAtTime(v, dj.ctx.currentTime, 0.012);
 
@@ -1816,7 +2175,9 @@ const DECK_HTML = id => `
   <div class="dk-eq">
     ${[['hi', 'Agudo'], ['mid', 'Médio'], ['lo', 'Grave']].map(([k, l]) => `<label class="kn"><span>${l}</span><input type="range" class="eq" data-k="${k}" min="-26" max="6" step="0.5" value="0" title="Dois cliques: volta ao normal. No mínimo, corta tudo (kill)"><output>0</output></label>`).join('')}
     <label class="kn"><span>Filtro</span><input type="range" class="flt" min="-1" max="1" step="0.01" value="0" title="Esquerda abafa, direita afina. Dois cliques: desliga"><output>—</output></label>
-  </div>`;
+  </div>
+  <div class="dk-pads dk-fx"><span>FX</span>${FX_LIST.map(([k, l, t]) => `<button type="button" class="pad fxb" data-fx="${k}" title="${t}">${l}</button>`).join('')}
+    <input type="range" class="fxamt" min="0" max="1" step="0.01" value="0.5" aria-label="Quantidade do efeito" title="Quantidade do efeito"></div>`;
 
 function makeDeck(id) {
   const el = document.querySelector(`.deck[data-d="${id}"]`);
@@ -1879,6 +2240,12 @@ function makeDeck(id) {
     inp.addEventListener('input', () => setEq(d, inp.dataset.k));
     inp.addEventListener('dblclick', () => { inp.value = 0; setEq(d, inp.dataset.k); });
   });
+  d.fx = null;
+  el.querySelectorAll('.fxb').forEach(b => b.addEventListener('click', () => {
+    d.fx = d.fx === b.dataset.fx ? null : b.dataset.fx;
+    if (dj.ctx) setFx(d); else el.querySelectorAll('.fxb').forEach(x => x.classList.toggle('on', x.dataset.fx === d.fx));
+  }));
+  q('.fxamt').addEventListener('input', () => setFx(d));
   const flt = q('.flt');
   flt.addEventListener('input', () => setFilter(d));
   flt.addEventListener('dblclick', () => { flt.value = 0; setFilter(d); });
@@ -1974,6 +2341,7 @@ function storeCues(d) {
 function setRate(d, r, fromSlider = false, follow = true) {
   d.rate = r;
   if (!d.nudge) d.audio.playbackRate = r;
+  if (d.fx === 'echo' || d.fx === 'crush') setFx(d);  // eco e corte seguem o tempo
   if (!fromSlider) dq(d, '.tempo').value = (r - 1) / d.range;
   const p = (r - 1) * 100;
   dq(d, '.pct').textContent = (p >= 0.05 ? '+' : '') + p.toFixed(1) + '%';
@@ -2097,14 +2465,16 @@ async function loadDeck(d, job) {
   d.job = job; d.peaks = null; d.over = null; d.dur = 0; d.loop = null; d.taps = [];
   d.synced = false; dq(d, '.sync').classList.remove('on');
   d.bpm = job.bpm || 0; d.beat = job.beat || 0; d.analyzing = !d.bpm;
-  const saved = djCues[job.id] || {};
+  // cues marcados em "Preparar set" (A–D) entram nos botões 1–4 se o deck ainda não tem os seus
+  const prepped = (job.cues || []).length ? { cue: job.cues[0].t, hot: [0, 1, 2, 3].map(n => job.cues.find(c => c.n === n)?.t ?? null) } : {};
+  const saved = djCues[job.id] || prepped;
   d.cue = saved.cue || 0; d.hot = saved.hot || [null, null, null, null];
   d.audio.src = '/api/media/' + job.id;
   const img = dq(d, '.dk-head img');
   if (job.thumbnail) img.src = job.thumbnail; else img.removeAttribute('src');
   dq(d, '.dk-name b').textContent = job.title || job.file;
   dq(d, '.dk-name small').textContent = job.uploader || job.file;
-  setRate(d, 1, false, false); showPads(d); showBpm(d); queueLib();
+  setRate(d, 1, false, false); showPads(d); showBpm(d); setFx(d); queueLib();
   fetch(`/api/peaks/${job.id}?n=20000`).then(r => r.ok ? r.json() : Promise.reject()).then(p => {
     if (d.job !== job) return;
     d.peaks = p.peaks; d.dur ||= p.duration;
@@ -2267,7 +2637,7 @@ async function toggleRec() {
 // ---------- biblioteca ----------
 function djJobs() { return items().map(li => li._job).filter(j => j && DJ_FMT.has(j.format || 'mp3')); }
 var libTimer;
-function queueLib() { if (!window.djTab) return; clearTimeout(libTimer); libTimer = setTimeout(refreshLibrary, 200); }
+function queueLib() { if (!window.djTab) return; try { queuePrep(); } catch {} clearTimeout(libTimer); libTimer = setTimeout(refreshLibrary, 200); }
 function refreshLibrary() {
   const box = djEl('djLib'), term = djEl('djQ').value.trim().toLowerCase();
   const all = djJobs();
@@ -2346,6 +2716,624 @@ function initDJ() {
     toast('Convertendo em MP3 320. A música aparece na biblioteca quando ficar pronta.');
   });
 }
+
+// ---------- DJ: preparar set ----------
+// Sets (playlists) ficam no servidor (sets.json); a preparação de cada música (cues, nota, cor,
+// energia, tom) fica na própria lista, junto com o BPM.
+const TAG_COLORS = ['#e5354f', '#ff9a3c', '#ffd23c', '#b8ff5c', '#2fe0d0', '#4c7dff', '#8a5cff', '#ff3d8b'];
+const PAD_COLORS = ['#e5354f', '#ff9a3c', '#ffd23c', '#b8ff5c', '#3de0ff', '#4c7dff', '#8a5cff', '#ff3d8b'];
+const CAMELOTS = Array.from({ length: 12 }, (_, i) => [`${i + 1}A`, `${i + 1}B`]).flat();
+const CAM_NAMES = { '1A': 'G#m', '2A': 'Ebm', '3A': 'Bbm', '4A': 'Fm', '5A': 'Cm', '6A': 'Gm', '7A': 'Dm', '8A': 'Am', '9A': 'Em', '10A': 'Bm', '11A': 'F#m', '12A': 'C#m',
+  '1B': 'B', '2B': 'F#', '3B': 'Db', '4B': 'Ab', '5B': 'Eb', '6B': 'Bb', '7B': 'F', '8B': 'C', '9B': 'G', '10B': 'D', '11B': 'A', '12B': 'E' };
+const prep = { ready: false, sets: [], cur: null, sel: null, saveT: 0, audio: new Audio(), peaks: null, dur: 0, raf: 0,
+  analyzing: false, match: false, out: false, undo: null, exportId: null, drives: [], dest: '', libT: 0 };
+prep.audio.preload = 'auto';
+const pr = id => document.getElementById(id);
+const pjob = id => items().find(li => li.dataset.id === id)?._job;
+const prepJobs = () => items().map(li => li._job).filter(j => j && DJ_FMT.has(j.format || 'mp3'));
+const curSet = () => prep.sets.find(s => s.id === prep.cur) || prep.sets[0];
+const camNum = c => c ? parseInt(c, 10) : 0;
+const keyColor = c => c ? `hsl(${(camNum(c) - 1) * 30 + 10}, 85%, ${c.endsWith('A') ? 66 : 74}%)` : '';
+const fmtLen = s => {
+  s = Math.round(s || 0);
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
+  return h ? `${h}h${String(m).padStart(2, '0')}` : `${m}:${String(ss).padStart(2, '0')}`;
+};
+
+// combinação de tom (roda de Camelot): 2 = perfeita, 1 = dá, 0 = choca, -1 = sem dados
+function keyMatch(a, b) {
+  if (!a || !b) return -1;
+  const na = camNum(a), nb = camNum(b), d = Math.min((na - nb + 12) % 12, (nb - na + 12) % 12);
+  if (a.slice(-1) === b.slice(-1)) return d <= 1 ? 2 : d === 2 ? 1 : 0;
+  return d === 0 ? 2 : d === 1 ? 1 : 0;
+}
+function bpmMatch(a, b) {
+  if (!a || !b) return -1;
+  const d = Math.min(...[b / a, b * 2 / a, b / 2 / a].map(x => Math.abs(x - 1)));
+  return d <= 0.03 ? 2 : d <= 0.065 ? 1 : 0;
+}
+
+async function initPrep() {
+  if (prep.ready || prep.loading) return;
+  prep.loading = true;  // só desenha depois que os sets chegarem do servidor
+  try { prep.sets = (await (await fetch('/api/sets')).json()).sets || []; } catch {}
+  if (!prep.sets.length) { prep.sets = [newSet('Meu primeiro set')]; saveSets(); }
+  try { prep.cur = localStorage.getItem('lorotaSet'); } catch {}
+  if (!prep.sets.some(s => s.id === prep.cur)) prep.cur = prep.sets[0].id;
+  wirePrep();
+  prep.ready = true;
+  renderPrep();
+}
+function newSet(name) { return { id: Math.random().toString(36).slice(2, 10), name, tracks: [], created: Date.now() / 1000 }; }
+function saveSets() {
+  clearTimeout(prep.saveT);
+  prep.saveT = setTimeout(() => fetch('/api/sets', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sets: prep.sets }) })
+    .catch(() => toast('Não deu para salvar o set.', true)), 250);
+}
+function selectSet(id) {
+  prep.cur = id; prep.undo = null;
+  try { localStorage.setItem('lorotaSet', id); } catch {}
+  renderPrep();
+}
+function renderPrep() { if (!prep.ready) return; renderSetList(); renderSet(); renderPrepLib(); renderEditor(); }
+function queuePrep() { if (!prep.ready || !window.djTab) return; clearTimeout(prep.libT); prep.libT = setTimeout(() => { renderSetList(); renderSet(); renderPrepLib(); }, 250); }
+
+// ---- lista de sets ----
+function setLength(s) { return s.tracks.reduce((t, id) => t + (pjob(id)?.duration || 0), 0); }
+function renderSetList() {
+  pr('prSetList').replaceChildren(...prep.sets.map(s => {
+    const el = document.createElement('div');
+    el.className = 'pr-setitem' + (s.id === prep.cur ? ' on' : '');
+    el.innerHTML = '<div class="nm"><b></b><small></small></div><button type="button" class="x" title="Apagar o set">✕</button>';
+    el.querySelector('b').textContent = s.name;
+    const n = s.tracks.filter(pjob).length, len = setLength(s);
+    el.querySelector('small').textContent = `${n} música${n === 1 ? '' : 's'}${len ? ' · ' + fmtLen(len) : ''}`;
+    el.addEventListener('click', e => { if (!e.target.closest('.x')) selectSet(s.id); });
+    el.querySelector('.x').addEventListener('click', () => {
+      if (s.tracks.length && !confirm(`Apagar o set “${s.name}”? As músicas continuam na biblioteca.`)) return;
+      prep.sets = prep.sets.filter(x => x !== s);
+      if (!prep.sets.length) prep.sets.push(newSet('Novo set'));
+      if (prep.cur === s.id) prep.cur = prep.sets[0].id;
+      saveSets(); renderPrep();
+    });
+    // soltar músicas da biblioteca direto num set da lista
+    el.addEventListener('dragover', e => { if (dragIds(e)) { e.preventDefault(); el.classList.add('drop'); } });
+    el.addEventListener('dragleave', () => el.classList.remove('drop'));
+    el.addEventListener('drop', e => {
+      e.preventDefault(); el.classList.remove('drop');
+      const ids = dragIds(e, true); if (!ids) return;
+      const add = ids.filter(id => !s.tracks.includes(id));
+      s.tracks.push(...add); saveSets(); renderPrep();
+      toast(add.length ? `${add.length} música${add.length > 1 ? 's' : ''} em “${s.name}”` : 'Já estava no set');
+    });
+    return el;
+  }));
+}
+// o que está sendo arrastado: "lorota:<id>" (uma música da biblioteca) ou "lorota-row:<i>" (linha do set)
+function dragIds(e, read = false) {
+  const types = [...e.dataTransfer.types];
+  if (!types.includes('text/plain')) return null;
+  if (!read) return true;
+  const v = e.dataTransfer.getData('text/plain');
+  return v.startsWith('lorota:') ? [v.slice(7)] : null;
+}
+
+// ---- o set aberto ----
+function renderSet() {
+  const s = curSet();
+  if (document.activeElement !== pr('prName')) pr('prName').value = s.name;
+  const tracks = s.tracks.map(pjob).filter(Boolean);
+  const len = setLength(s), bpms = tracks.map(j => j.bpm).filter(Boolean);
+  const clashes = tracks.slice(1).filter((j, i) => keyMatch(tracks[i].camelot, j.camelot) === 0).length;
+  pr('prStats').innerHTML = tracks.length
+    ? `<span><b>${tracks.length}</b> música${tracks.length > 1 ? 's' : ''}</span><span><b>${fmtLen(len)}</b> de set</span>`
+      + (bpms.length ? `<span>BPM <b>${Math.round(Math.min(...bpms))}${Math.max(...bpms) - Math.min(...bpms) >= 1 ? '–' + Math.round(Math.max(...bpms)) : ''}</b></span>` : '')
+      + (tracks.length > 1 ? `<span>${clashes ? `<b style="color:var(--err)">${clashes}</b> passage${clashes > 1 ? 'ns' : 'm'} com tom que choca` : '<b style="color:var(--lime)">tons combinando</b>'}</span>` : '')
+    : '';
+  pr('prOrder').disabled = tracks.length < 3;
+  pr('prOrder').textContent = prep.undo ? '↩ Desfazer ordem' : '✨ Sugerir ordem';
+  const selIdx = s.tracks.indexOf(prep.sel);
+  pr('prTest').disabled = selIdx < 0 || selIdx >= s.tracks.length - 1;
+  pr('prExport').disabled = !tracks.length;
+  const box = pr('prTracks');
+  if (!tracks.length) {
+    box.innerHTML = '<div class="pr-empty"><div>Set vazio.<br>Arraste músicas da biblioteca para cá, ou clique no <b>+</b> ao lado delas.</div></div>';
+    return;
+  }
+  const rows = [];
+  let n = 0;
+  s.tracks.forEach((id, i) => {
+    const j = pjob(id);
+    if (!j) return;
+    const prev = n ? pjob(s.tracks.slice(0, i).reverse().find(pjob)) : null;
+    if (prev) rows.push(mixChip(prev, j));
+    rows.push(setRow(j, ++n, i));
+  });
+  box.replaceChildren(...rows);
+}
+function mixChip(a, b) {
+  const el = document.createElement('div');
+  el.className = 'pr-mix';
+  const k = keyMatch(a.camelot, b.camelot), m = bpmMatch(a.bpm, b.bpm);
+  const cls = v => v === 2 ? 'g' : v === 1 ? 'y' : v === 0 ? 'r' : '';
+  if (a.bpm && b.bpm) {
+    const d = Math.round(b.bpm - a.bpm);
+    el.insertAdjacentHTML('beforeend', `<span class="${cls(m)}">${d > 0 ? '↗ +' + d : d < 0 ? '↘ ' + d : '= '} BPM</span>`);
+  }
+  if (a.camelot && b.camelot) el.insertAdjacentHTML('beforeend', `<span class="${cls(k)}">${a.camelot} → ${b.camelot}${k === 2 ? ' ✓' : k === 0 ? ' ✗' : ''}</span>`);
+  return el;
+}
+function nrgBars(e) { return `<span class="nrg" title="Energia ${e || '?'}">${Array.from({ length: 5 }, (_, i) => `<i class="${e && e > i * 2 ? 'on' : ''}" style="height:${5 + i * 2.6}px"></i>`).join('')}</span>`; }
+function keyBadge(j) { return j.camelot ? `<span class="key" style="background:${keyColor(j.camelot)}" title="${j.key || ''}">${j.camelot}</span>` : '<span class="key none">–</span>'; }
+function setRow(j, n, idx) {
+  const el = document.createElement('div');
+  el.className = 'pr-row' + (j.id === prep.sel ? ' sel' : '') + (j.id === prep.playing ? ' playing' : '');
+  el.draggable = true;
+  el.innerHTML = `<span class="pr-grip" title="Arraste para mudar a ordem">⋮⋮</span><span class="pr-n">${n}</span><span class="pr-tag" style="background:${j.color || 'transparent'}"></span><img alt="">
+    <div class="pr-ti"><b></b><small></small></div><span class="pr-bpm ${j.bpm ? '' : 'none'}">${j.bpm ? (+j.bpm).toFixed(1) : '–'}</span>${keyBadge(j)}${nrgBars(j.energy)}
+    <span class="stars">${[1, 2, 3, 4, 5].map(i => `<span class="${(j.rating || 0) >= i ? 'on' : ''}">★</span>`).join('')}</span><span class="pr-dur">${j.duration ? fmtLen(j.duration) : ''}</span>
+    <button type="button" class="pr-del" title="Tirar do set">✕</button>`;
+  if (j.thumbnail) el.querySelector('img').src = j.thumbnail;
+  el.querySelector('b').textContent = j.title || j.file;
+  el.querySelector('small').textContent = [j.uploader, (j.cues || []).length ? `${j.cues.length} cue${j.cues.length > 1 ? 's' : ''}` : '', j.comment].filter(Boolean).join(' · ');
+  el.addEventListener('click', e => { if (!e.target.closest('.pr-del')) selectTrack(j.id); });
+  el.addEventListener('dblclick', () => { selectTrack(j.id); prepPlay(true); });
+  el.querySelector('.pr-del').addEventListener('click', () => {
+    const s = curSet(); s.tracks.splice(idx, 1); saveSets(); renderPrep();
+  });
+  el.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', 'lorota-row:' + idx); e.dataTransfer.effectAllowed = 'move'; el.classList.add('dragging'); });
+  el.addEventListener('dragend', () => el.classList.remove('dragging'));
+  el.addEventListener('dragover', e => {
+    e.preventDefault(); e.stopPropagation();
+    const r = el.getBoundingClientRect(), top = e.clientY < r.top + r.height / 2;
+    el.classList.toggle('over-top', top); el.classList.toggle('over-bot', !top);
+  });
+  el.addEventListener('dragleave', () => el.classList.remove('over-top', 'over-bot'));
+  el.addEventListener('drop', e => {
+    e.preventDefault(); e.stopPropagation();
+    const after = el.classList.contains('over-bot');
+    el.classList.remove('over-top', 'over-bot');
+    dropInSet(e.dataTransfer.getData('text/plain'), idx + (after ? 1 : 0));
+  });
+  return el;
+}
+// solta na posição `at` do set: reordena (linha do set) ou acrescenta (música da biblioteca)
+function dropInSet(data, at) {
+  const s = curSet();
+  if (data.startsWith('lorota-row:')) {
+    const from = +data.slice(11);
+    if (!(from >= 0) || from >= s.tracks.length) return;
+    const [id] = s.tracks.splice(from, 1);
+    s.tracks.splice(from < at ? at - 1 : at, 0, id);
+  } else if (data.startsWith('lorota:')) {
+    const id = data.slice(7);
+    if (s.tracks.includes(id)) return toast('Essa música já está no set.');
+    s.tracks.splice(at, 0, id);
+  } else return;
+  prep.undo = null; saveSets(); renderPrep();
+}
+function suggestOrder() {
+  const s = curSet();
+  if (prep.undo) { s.tracks = prep.undo; prep.undo = null; saveSets(); renderPrep(); return toast('Ordem anterior de volta'); }
+  const js = s.tracks.map(pjob).filter(Boolean);
+  if (js.length < 3) return;
+  if (js.some(j => !j.camelot || !j.bpm)) toast('Algumas músicas ainda não foram analisadas: clique em “Analisar” para a sugestão ficar melhor.');
+  const left = js.slice(1), out = [js[0]];
+  while (left.length) {
+    const a = out[out.length - 1];
+    let bi = 0, bs = -1e9;
+    left.forEach((b, i) => {
+      const k = keyMatch(a.camelot, b.camelot), m = bpmMatch(a.bpm, b.bpm), de = (b.energy || 5) - (a.energy || 5);
+      let sc = [-2.5, 1.2, 3][k] ?? 0;
+      sc += [-2, 1, 2][m] ?? 0;
+      sc += de >= 0 && de <= 2 ? 1 : de < 0 ? de * 0.5 : -0.3 * de;  // energia subindo aos poucos
+      sc -= Math.abs((b.bpm || 0) - (a.bpm || 0)) / 50;
+      if (sc > bs) { bs = sc; bi = i; }
+    });
+    out.push(left.splice(bi, 1)[0]);
+  }
+  prep.undo = [...s.tracks];
+  s.tracks = [...out.map(j => j.id), ...s.tracks.filter(id => !pjob(id))];
+  saveSets(); renderPrep();
+  toast('Ordem sugerida: tons vizinhos, BPM próximo e energia subindo. Arraste para ajustar.');
+}
+
+// ---- biblioteca ----
+function renderPrepLib() {
+  const term = pr('prQ').value.trim().toLowerCase(), sort = pr('prSort').value, s = curSet();
+  const sel = prep.sel && pjob(prep.sel);
+  pr('prMatch').disabled = !(sel && (sel.camelot || sel.bpm));
+  if (pr('prMatch').disabled) { prep.match = false; pr('prMatch').classList.remove('on'); }
+  let rows = prepJobs().filter(j => !term || `${j.title} ${j.uploader} ${j.camelot || ''} ${j.key || ''} ${j.comment || ''}`.toLowerCase().includes(term));
+  if (prep.out) rows = rows.filter(j => !s.tracks.includes(j.id));
+  if (prep.match && sel) rows = rows.filter(j => j.id !== sel.id && keyMatch(sel.camelot, j.camelot) !== 0 && bpmMatch(sel.bpm, j.bpm) !== 0);
+  const by = { name: j => (j.title || '').toLowerCase(), bpm: j => j.bpm || 999, key: j => j.camelot ? camNum(j.camelot) * 2 + (j.camelot.endsWith('B') ? 1 : 0) : 99,
+    energy: j => -(j.energy || 0), rating: j => -(j.rating || 0) }[sort];
+  if (by) rows = [...rows].sort((a, b) => { const x = by(a), y = by(b); return x < y ? -1 : x > y ? 1 : 0; });
+  const box = pr('prLib');
+  if (!rows.length) {
+    box.innerHTML = `<div class="pr-empty" style="min-height:120px"><div>${prepJobs().length ? 'Nada encontrado.' : 'Nenhuma música ainda.<br>Traga do computador (uma pasta inteira de uma vez) ou cole um link.'}</div></div>`;
+  } else box.replaceChildren(...rows.slice(0, 400).map(j => libItem(j, s, sel)));
+  const missing = prepJobs().filter(j => j.status === 'pronto' && (!j.camelot || !j.bpm)).length;
+  if (!prep.analyzing) { pr('prAnalyze').disabled = !missing; pr('prAnalyze').textContent = missing ? `Analisar (${missing})` : 'Tudo analisado ✓'; }
+}
+function libItem(j, s, sel) {
+  const ready = j.status === 'pronto', inset = s.tracks.includes(j.id);
+  const el = document.createElement('div');
+  el.className = 'pr-lrow' + (ready ? '' : ' wait') + (inset ? ' inset' : '')
+    + (sel && sel.id !== j.id && keyMatch(sel.camelot, j.camelot) === 2 && bpmMatch(sel.bpm, j.bpm) === 2 ? ' fit' : '');
+  el.draggable = ready;
+  el.innerHTML = `<img alt=""><div class="pr-ti"><b></b><small></small></div><span class="pr-bpm ${j.bpm ? '' : 'none'}">${j.bpm ? Math.round(j.bpm) : '–'}</span>${keyBadge(j)}
+    <button type="button" class="pr-add" title="${inset ? 'Já está no set' : 'Pôr no fim do set'}">${inset ? '✓' : '+'}</button>`;
+  if (j.thumbnail) el.querySelector('img').src = j.thumbnail;
+  el.querySelector('b').textContent = j.title || j.file || j.url;
+  el.querySelector('small').textContent = ready ? [j.uploader, j.duration ? fmtLen(j.duration) : ''].filter(Boolean).join(' · ') : (j.status === 'erro' ? 'erro' : j.status + '…');
+  const add = el.querySelector('.pr-add');
+  add.disabled = !ready || inset;
+  add.addEventListener('click', () => { s.tracks.push(j.id); prep.undo = null; saveSets(); renderPrep(); });
+  el.addEventListener('click', e => { if (ready && !e.target.closest('.pr-add')) selectTrack(j.id); });
+  el.addEventListener('dblclick', () => { if (ready) { selectTrack(j.id); prepPlay(true); } });
+  el.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', 'lorota:' + j.id); e.dataTransfer.effectAllowed = 'copyMove'; });
+  return el;
+}
+async function analyzeAll() {
+  const todo = prepJobs().filter(j => j.status === 'pronto' && (!j.camelot || !j.bpm));
+  if (!todo.length || prep.analyzing) return;
+  prep.analyzing = true;
+  const btn = pr('prAnalyze'); btn.disabled = true;
+  let n = 0;
+  for (const j of todo) {
+    btn.textContent = `Analisando ${++n}/${todo.length}…`;
+    await analyzeOne(j);
+    if (n % 3 === 0 || n === todo.length) { renderSet(); renderPrepLib(); }
+  }
+  prep.analyzing = false;
+  renderPrep();
+  toast(`${todo.length} música${todo.length > 1 ? 's' : ''} analisada${todo.length > 1 ? 's' : ''}: BPM, tom e energia`);
+}
+async function analyzeOne(j) {
+  try {
+    const r = await fetch('/api/analyze/' + j.id), info = await r.json();
+    if (r.ok) Object.assign(j, Object.fromEntries(Object.entries(info).filter(([, v]) => v != null)));
+  } catch {}
+  return j;
+}
+
+// ---- preparar a música (editor) ----
+async function selectTrack(id) {
+  if (prep.sel !== id) {
+    prep.audio.pause();
+    prep.sel = id; prep.peaks = null; prep.dur = 0;
+    const j = pjob(id);
+    if (!j) return;
+    prep.audio.src = '/api/media/' + id;
+    renderSet(); renderPrepLib(); renderEditor();
+    if (!j.camelot || !j.bpm || !j.duration) { await analyzeOne(j); if (prep.sel === id) { renderEditor(); renderSet(); renderPrepLib(); } }
+    try {
+      const p = await (await fetch(`/api/peaks/${id}?n=1600`)).json();
+      if (prep.sel === id) { prep.peaks = p.peaks; prep.dur = p.duration; drawPrepWave(); }
+    } catch {}
+  }
+}
+function renderEditor() {
+  const j = prep.sel && pjob(prep.sel);
+  pr('prEd').hidden = !j;
+  if (!j) return;
+  pr('prEdTitle').textContent = j.title || j.file;
+  pr('prEdSub').textContent = [j.uploader, j.key ? `${j.key} (${j.camelot})` : '', j.bpm ? `${(+j.bpm).toFixed(1)} BPM` : ''].filter(Boolean).join(' · ');
+  pr('prEdImg').src = j.thumbnail || '';
+  pr('prEdImg').style.visibility = j.thumbnail ? '' : 'hidden';
+  pr('prStars').innerHTML = [1, 2, 3, 4, 5].map(i => `<button type="button" data-v="${i}" class="${(j.rating || 0) >= i ? 'on' : ''}" title="${i} estrela${i > 1 ? 's' : ''}">★</button>`).join('');
+  pr('prColors').innerHTML = `<button type="button" class="none ${j.color ? '' : 'on'}" data-c="" title="Sem cor"></button>`
+    + TAG_COLORS.map(c => `<button type="button" data-c="${c}" style="background:${c}" class="${j.color === c ? 'on' : ''}"></button>`).join('');
+  pr('prNrg').value = j.energy || 5;
+  pr('prNrgTxt').textContent = j.energy ? `(${j.energy})` : '';
+  pr('prKey').innerHTML = '<option value="">?</option>' + CAMELOTS.map(c => `<option value="${c}" ${j.camelot === c ? 'selected' : ''}>${c} · ${CAM_NAMES[c]}</option>`).join('');
+  pr('prBpm').textContent = j.bpm ? (+j.bpm).toFixed(1) : '–';
+  if (document.activeElement !== pr('prCmt')) pr('prCmt').value = j.comment || '';
+  renderPads(j);
+  drawPrepWave();
+}
+function renderPads(j) {
+  const cues = j.cues || [];
+  pr('prPads').replaceChildren(...PAD_COLORS.map((color, n) => {
+    const c = cues.find(x => x.n === n), b = document.createElement('button');
+    b.type = 'button'; b.className = 'cpad' + (c ? ' set' : '');
+    if (c) b.style.background = c.color;
+    b.innerHTML = `${'ABCDEFGH'[n]}<small></small>${c ? '<span class="px">✕</span>' : ''}`;
+    b.querySelector('small').textContent = c ? (c.name || fmtLen(c.t)) : 'vazio';
+    b.title = c ? `Cue ${'ABCDEFGH'[n]} em ${fmtLen(c.t)}: clique para pular, dois cliques renomeiam` : `Marcar o cue ${'ABCDEFGH'[n]} onde a música está agora`;
+    b.addEventListener('click', e => { if (e.target.closest('.px')) return delCue(n); padHit(n); });
+    b.addEventListener('dblclick', () => renameCue(n));
+    b.addEventListener('contextmenu', e => { e.preventDefault(); delCue(n); });
+    return b;
+  }));
+}
+function padHit(n) {
+  const j = pjob(prep.sel); if (!j) return;
+  const c = (j.cues || []).find(x => x.n === n);
+  if (c) { prep.audio.currentTime = c.t; if (prep.audio.paused) prepPlay(true); return; }
+  let t = prep.audio.currentTime || 0;
+  if (j.bpm && j.beat != null) {  // gruda na batida mais próxima (como no Rekordbox com a grade ligada)
+    const p = 60 / j.bpm, k = Math.round((t - j.beat) / p), snap = j.beat + k * p;
+    if (Math.abs(snap - t) < 0.12) t = Math.max(0, snap);
+  }
+  saveTrack(j, { cues: [...(j.cues || []), { n, t: +t.toFixed(3), name: '', color: PAD_COLORS[n] }] });
+}
+function delCue(n) { const j = pjob(prep.sel); if (j) saveTrack(j, { cues: (j.cues || []).filter(x => x.n !== n) }); }
+function renameCue(n) {
+  const j = pjob(prep.sel), c = j && (j.cues || []).find(x => x.n === n);
+  if (!c) return;
+  const name = prompt(`Nome do cue ${'ABCDEFGH'[n]} (ex.: Intro, Drop, Vocal):`, c.name || '');
+  if (name == null) return;
+  saveTrack(j, { cues: j.cues.map(x => x.n === n ? { ...x, name: name.trim().slice(0, 40) } : x) });
+}
+async function saveTrack(j, patch) {
+  Object.assign(j, patch);
+  renderEditor(); renderSet();
+  try {
+    const r = await fetch('/api/track/' + j.id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
+    if (r.ok) Object.assign(j, await r.json());
+  } catch { toast('Não deu para salvar.', true); }
+}
+function prepPlay(force) {
+  const a = prep.audio;
+  if (!prep.sel) return;
+  if (a.paused || force === true) {
+    dj.decks?.A?.audio?.pause?.(); dj.decks?.B?.audio?.pause?.();
+    a.play().catch(() => {}); prep.playing = prep.sel;
+  } else { a.pause(); prep.playing = null; }
+}
+prep.audio.addEventListener('play', () => { pr('prPlay').textContent = '❚❚'; prepTick(); });
+prep.audio.addEventListener('pause', () => { pr('prPlay').textContent = '▶'; drawPrepWave(); });
+prep.audio.addEventListener('ended', () => { prep.playing = null; renderSet(); });
+function prepTick() {
+  cancelAnimationFrame(prep.raf);
+  const step = () => { drawPrepWave(); if (!prep.audio.paused && window.djTab) prep.raf = requestAnimationFrame(step); };
+  prep.raf = requestAnimationFrame(step);
+}
+function drawPrepWave() {
+  const cv = pr('prWave'), j = prep.sel && pjob(prep.sel);
+  if (!cv || !j || pr('prEd').hidden) return;
+  const w = cv.clientWidth, h = cv.clientHeight, dpr = devicePixelRatio || 1;
+  if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const dur = prep.dur || prep.audio.duration || j.duration || 0, t = prep.audio.currentTime || 0;
+  pr('prTime').textContent = `${fmtLen(t)} / ${fmtLen(dur)}`;
+  const pk = prep.peaks;
+  if (pk?.length) {
+    const n = pk.length / 2, mid = h / 2, played = dur ? t / dur * w : 0;
+    const grad = g.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, '#ff3d8b'); grad.addColorStop(.5, '#ffa53b'); grad.addColorStop(1, '#8a5cff');
+    for (let x = 0; x < w; x++) {
+      const i = Math.floor(x / w * n) * 2, lo = pk[i] / 128, hi = pk[i + 1] / 128;
+      g.fillStyle = x < played ? grad : 'rgba(255,255,255,.28)';
+      g.fillRect(x, mid - hi * mid * .92, 1, Math.max(1, (hi - lo) * mid * .92));
+    }
+  }
+  if (dur && j.bpm) {  // grade: um risco a cada compasso (4 batidas)
+    g.fillStyle = 'rgba(255,255,255,.10)';
+    const bar = 240 / j.bpm;
+    for (let s = (j.beat || 0); s < dur; s += bar) g.fillRect(s / dur * w, 0, 1, 6);
+  }
+  for (const c of j.cues || []) {
+    if (!dur) break;
+    const x = c.t / dur * w;
+    g.fillStyle = c.color; g.fillRect(x - 1, 0, 2, h);
+    g.beginPath(); g.moveTo(x - 6, 0); g.lineTo(x + 6, 0); g.lineTo(x, 8); g.fill();
+    g.font = '800 10px "Bricolage Grotesque", sans-serif'; g.fillText('ABCDEFGH'[c.n], x + 4, h - 6);
+  }
+  if (dur) { g.fillStyle = '#fff'; g.fillRect(t / dur * w - 1, 0, 2, h); }
+}
+
+// ---- mandar pro pendrive ----
+function bytes(n) { return n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB'; }
+async function openExport() {
+  const s = curSet();
+  pr('prModal').hidden = false;
+  ['prS1', 'prS2', 'prS3'].forEach((id, i) => pr(id).hidden = i !== 0);
+  pr('prFolderName').value = s.name;
+  pr('prSetPick').replaceChildren(...prep.sets.filter(x => x.tracks.some(pjob)).map(x => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chipb' + (x.id === s.id ? ' on' : ''); b.dataset.id = x.id;
+    b.textContent = `${x.name} (${x.tracks.filter(pjob).length})`;
+    b.addEventListener('click', () => { b.classList.toggle('on'); exportCheck(); });
+    return b;
+  }));
+  pr('prDestFld').hidden = APP_MODE;
+  await scanDrives();
+}
+async function scanDrives() {
+  try { prep.drives = (await (await fetch('/api/drives')).json()).drives || []; } catch { prep.drives = []; }
+  if (!prep.dest && !pr('prDest').value) prep.dest = prep.drives.find(d => d.removable)?.path || '';  // pendrive já vem escolhido
+  const box = pr('prDrives');
+  box.replaceChildren(...prep.drives.map(d => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pr-drive' + (d.path === prep.dest ? ' on' : '');
+    const used = 1 - d.free / d.total;
+    b.innerHTML = `<span class="ic">${d.removable ? '🔌' : '💽'}</span><span class="nm"><b></b><small></small><div class="pr-bar"><i style="width:${(used * 100).toFixed(0)}%"></i></div></span>`;
+    b.querySelector('b').textContent = `${d.name}${d.letter ? ` (${d.letter}:)` : ''}`;
+    b.querySelector('small').textContent = `${bytes(d.free)} livres de ${bytes(d.total)}${d.fs ? ' · ' + d.fs : ''}${d.removable ? '' : ' · disco'}`;
+    b.addEventListener('click', () => { prep.dest = d.path; pr('prDest').value = ''; scanDrives(); });
+    return b;
+  }));
+  if (!prep.drives.length) box.innerHTML = '<div class="pr-empty" style="min-height:70px">Nenhum pendrive encontrado. Conecte e clique em “Procurar de novo”, ou escolha uma pasta.</div>';
+  if (prep.dest && !prep.drives.some(d => d.path === prep.dest)) {
+    const b = document.createElement('div'); b.className = 'pr-drive on';
+    b.innerHTML = '<span class="ic">📁</span><span class="nm"><b></b><small>pasta escolhida</small></span>';
+    b.querySelector('b').textContent = prep.dest;
+    box.append(b);
+  }
+  exportCheck();
+}
+function exportPicked() { return [...pr('prSetPick').querySelectorAll('.on')].map(b => b.dataset.id); }
+function exportCheck() {
+  const ids = exportPicked(), dest = prep.dest || pr('prDest').value.trim();
+  pr('prFolderFld').hidden = ids.length !== 1;
+  const need = [...new Set(prep.sets.filter(s => ids.includes(s.id)).flatMap(s => s.tracks))].reduce((t, id) => t + (pjob(id)?.size || 0), 0);
+  const drive = prep.drives.find(d => d.path === dest);
+  const bad = drive && need > drive.free;
+  pr('prNeed').textContent = ids.length ? `Vai ocupar ~${bytes(need)}${drive ? ` de ${bytes(drive.free)} livres` : ''}${bad ? ': não cabe!' : ''}` : 'Escolha pelo menos um set';
+  pr('prNeed').classList.toggle('bad', !!bad);
+  pr('prGo').disabled = !ids.length || !dest || bad;
+}
+async function startExport() {
+  const dest = prep.dest || pr('prDest').value.trim();
+  const body = { dest, sets: exportPicked(), folder: pr('prFolderName').value.trim(),
+    options: { number: pr('prOptNum').checked, tags: pr('prOptTags').checked, rekordbox: pr('prOptXml').checked, m3u: pr('prOptM3u').checked } };
+  saveSets(); await new Promise(r => setTimeout(r, 300));  // garante que o set salvo é o que está na tela
+  const r = await fetch('/api/sets/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await r.json();
+  if (!r.ok) return toast(res.error || 'Não deu para copiar.', true);
+  prep.exportId = res.id;
+  pr('prS1').hidden = true; pr('prS2').hidden = false;
+  const tick = async () => {
+    const st = await (await fetch('/api/sets/export/' + prep.exportId)).json();
+    pr('prProg').style.width = (st.total ? st.done / st.total * 100 : 3) + '%';
+    pr('prStep').textContent = st.count ? `${Math.min(st.copied + 1, st.count)} de ${st.count}: ${st.step}` : 'Preparando…';
+    if (st.status === 'copiando') return setTimeout(tick, 300);
+    pr('prS2').hidden = true; pr('prS3').hidden = false;
+    if (st.status === 'erro') {
+      pr('prDoneT').textContent = 'Não deu certo'; pr('prDoneP').textContent = st.error; pr('prDoneTips').innerHTML = ''; pr('prOpen').hidden = true;
+      return;
+    }
+    pr('prOpen').hidden = false;
+    pr('prDoneT').textContent = 'Set no pendrive!';
+    pr('prDoneP').textContent = `${st.count} música${st.count > 1 ? 's' : ''} copiada${st.count > 1 ? 's' : ''} em ordem para ${st.folder}.`;
+    pr('prDoneTips').innerHTML = '<p><b>Tire o pendrive com segurança</b> (ícone perto do relógio → Ejetar) antes de desconectar.</p>'
+      + '<p><b>No CDJ/XDJ ou controladora:</b> abra a pasta do set; as músicas aparecem na ordem do número.</p>'
+      + (body.options.rekordbox ? '<p><b>No Rekordbox:</b> Preferências → Avançado → rekordbox xml, escolha o arquivo <b>rekordbox - Lorota.xml</b> do pendrive. Os sets aparecem em “rekordbox xml”, com cues e BPM. Daí é arrastar para a sua coleção e exportar para o pendrive.</p>' : '')
+      + (body.options.tags ? '<p><b>No Serato:</b> arraste a pasta para o Serato; BPM, tom e cues já vêm nas músicas (MP3).</p>' : '');
+    toast('Set copiado!');
+  };
+  tick();
+}
+
+function wirePrep() {
+  pr('prNew').addEventListener('click', () => {
+    const s = newSet(`Set ${prep.sets.length + 1}`);
+    prep.sets.push(s); saveSets(); selectSet(s.id);
+    setTimeout(() => { pr('prName').focus(); pr('prName').select(); }, 50);
+  });
+  pr('prName').addEventListener('input', () => { curSet().name = pr('prName').value.trim() || 'Set'; saveSets(); renderSetList(); });
+  pr('prName').addEventListener('keydown', e => { if (e.key === 'Enter') pr('prName').blur(); });
+  pr('prOrder').addEventListener('click', suggestOrder);
+  pr('prTest').addEventListener('click', () => {
+    const s = curSet(), i = s.tracks.indexOf(prep.sel);
+    const a = pjob(s.tracks[i]), b = pjob(s.tracks.slice(i + 1).find(pjob));
+    if (!a || !b) return;
+    prep.audio.pause();
+    setDjMode('mix');
+    setTimeout(() => {
+      if (!dj.decks.A.audio.paused || !dj.decks.B.audio.paused) return toast('Pause os decks antes de carregar a passagem.', true);
+      loadDeck(dj.decks.A, a); loadDeck(dj.decks.B, b);
+      toast(`“${a.title}” no deck A e “${b.title}” no deck B. Use o SYNC e o crossfader.`);
+    }, 60);
+  });
+  pr('prExport').addEventListener('click', openExport);
+  pr('prAnalyze').addEventListener('click', analyzeAll);
+  pr('prFiles').addEventListener('click', () => pickFiles(jobs => jobs.forEach(j => j.status === 'pronto' || whenReady(j.id, queuePrep))));
+  pr('prFolder').hidden = !APP_MODE;
+  pr('prFolder').addEventListener('click', async () => {
+    const path = await window.pywebview?.api?.choose_folder?.();
+    if (!path) return;
+    toast('Procurando músicas na pasta…');
+    const r = await fetch('/api/import-folder', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lorota': '1' }, body: JSON.stringify({ path }) });
+    const res = await r.json();
+    (res.jobs || []).forEach(addImported);
+    toast(res.jobs?.length ? `${res.jobs.length} música${res.jobs.length > 1 ? 's' : ''} na biblioteca${res.errors?.length ? ` (${res.errors.length} não abriram)` : ''}. Clique em “Analisar” para ver BPM e tom.` : (res.error || 'Nenhuma música nessa pasta.'), !res.jobs?.length);
+    queuePrep();
+  });
+  pr('prUrlF').addEventListener('submit', e => {
+    e.preventDefault();
+    const urls = pr('prUrl').value.split(/\s+/).filter(u => /^https?:\/\//.test(u));
+    urls.forEach(u => start(u, { format: 'mp3', quality: '320' }));
+    pr('prUrl').value = '';
+    if (urls.length) toast('Convertendo em MP3 320. Aparece aqui quando ficar pronta.');
+  });
+  pr('prQ').addEventListener('input', renderPrepLib);
+  pr('prSort').addEventListener('change', renderPrepLib);
+  pr('prMatch').addEventListener('click', () => { prep.match = !prep.match; pr('prMatch').classList.toggle('on', prep.match); renderPrepLib(); });
+  pr('prOut').addEventListener('click', () => { prep.out = !prep.out; pr('prOut').classList.toggle('on', prep.out); renderPrepLib(); });
+  // soltar no fim do set (fora das linhas)
+  const tracks = pr('prTracks');
+  tracks.addEventListener('dragover', e => { e.preventDefault(); tracks.classList.add('drag'); });
+  tracks.addEventListener('dragleave', e => { if (!tracks.contains(e.relatedTarget)) tracks.classList.remove('drag'); });
+  tracks.addEventListener('drop', e => { e.preventDefault(); tracks.classList.remove('drag'); dropInSet(e.dataTransfer.getData('text/plain'), curSet().tracks.length); });
+  // editor
+  pr('prPlay').addEventListener('click', () => prepPlay());
+  pr('prWaveBox').addEventListener('click', e => {
+    const r = pr('prWaveBox').getBoundingClientRect(), dur = prep.dur || prep.audio.duration;
+    if (dur) { prep.audio.currentTime = (e.clientX - r.left) / r.width * dur; drawPrepWave(); }
+  });
+  pr('prStars').addEventListener('click', e => {
+    const b = e.target.closest('button'), j = pjob(prep.sel); if (!b || !j) return;
+    const v = +b.dataset.v; saveTrack(j, { rating: j.rating === v ? 0 : v });
+  });
+  pr('prColors').addEventListener('click', e => { const b = e.target.closest('button'), j = pjob(prep.sel); if (b && j) saveTrack(j, { color: b.dataset.c }); });
+  pr('prNrg').addEventListener('change', () => { const j = pjob(prep.sel); if (j) saveTrack(j, { energy: +pr('prNrg').value }); });
+  pr('prNrg').addEventListener('input', () => { pr('prNrgTxt').textContent = `(${pr('prNrg').value})`; });
+  pr('prKey').addEventListener('change', () => { const j = pjob(prep.sel); if (j && pr('prKey').value) saveTrack(j, { camelot: pr('prKey').value }); });
+  pr('prCmt').addEventListener('change', () => { const j = pjob(prep.sel); if (j) saveTrack(j, { comment: pr('prCmt').value.trim() }); });
+  const setBpm = f => {
+    const j = pjob(prep.sel); if (!j?.bpm) return;
+    const bpm = Math.round(j.bpm * f * 10) / 10;
+    if (bpm < 40 || bpm > 250) return;
+    j.bpm = bpm;
+    fetch('/api/bpm/' + j.id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bpm, beat: j.beat || 0 }) });
+    renderEditor(); renderSet(); renderPrepLib();
+  };
+  pr('prBpmHalf').addEventListener('click', () => setBpm(0.5));
+  pr('prBpmDbl').addEventListener('click', () => setBpm(2));
+  // exportar
+  pr('prCancel').addEventListener('click', () => { pr('prModal').hidden = true; });
+  pr('prClose').addEventListener('click', () => { pr('prModal').hidden = true; });
+  pr('prModal').addEventListener('click', e => { if (e.target === pr('prModal') && pr('prS2').hidden) pr('prModal').hidden = true; });
+  pr('prRescan').addEventListener('click', scanDrives);
+  pr('prPickDir').addEventListener('click', async () => {
+    if (APP_MODE && window.pywebview?.api?.choose_folder) {
+      const p = await window.pywebview.api.choose_folder();
+      if (p) { prep.dest = p; scanDrives(); }
+    } else { pr('prDestFld').hidden = false; pr('prDest').focus(); }
+  });
+  pr('prDest').addEventListener('input', () => { prep.dest = ''; scanDrives(); });
+  pr('prGo').addEventListener('click', startExport);
+  pr('prOpen').addEventListener('click', () => fetch(`/api/sets/export/${prep.exportId}/open`, { method: 'POST' }));
+  // teclado: espaço toca/pausa, 1–8 cues (só com a aba de preparar aberta e sem estar digitando)
+  document.addEventListener('keydown', e => {
+    if (!window.djTab || djModeNow !== 'prep' || !prep.sel || !pr('prModal').hidden) return;
+    if (e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Space') { e.preventDefault(); prepPlay(); }
+    else if (/^[1-8]$/.test(e.key)) { e.preventDefault(); padHit(+e.key - 1); }
+  });
+  addEventListener('resize', () => drawPrepWave());
+}
+
+// ---- alternar entre preparar e testar ----
+let djModeNow = 'prep';
+try { if (localStorage.getItem('lorotaDjMode') === 'mix') djModeNow = 'mix'; } catch {}
+const djModePill = () => {
+  const seg = pr('djMode'), b = seg.querySelector('.on'), pill = seg.querySelector('.pill');
+  if (b && b.offsetWidth) { pill.style.width = b.offsetWidth + 'px'; pill.style.transform = `translateX(${b.offsetLeft - 4}px)`; }
+};
+function setDjMode(m) {
+  djModeNow = m;
+  try { localStorage.setItem('lorotaDjMode', m); } catch {}
+  pr('djMode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === m));
+  pr('djPrep').hidden = m !== 'prep';
+  pr('djMix').hidden = m !== 'mix';
+  pr('djModeTip').textContent = m === 'prep' ? 'Monte o set, marque as músicas e mande pro pendrive na ordem certa.'
+    : 'Dois decks com SYNC, loops, cues e efeitos para ouvir as passagens antes da festa.';
+  djModePill();
+  if (m === 'mix') { prep.audio.pause(); initDJ(); refreshLibrary(); djDraw(); dispatchEvent(new Event('resize')); }
+  else { initPrep(); renderPrep(); }
+}
+pr('djMode').querySelectorAll('button').forEach(b => b.addEventListener('click', () => setDjMode(b.dataset.v)));
+addEventListener('resize', djModePill);
+
+window.prepPause = () => prep.audio.pause();
 
 // ---------- arquivos do computador ----------
 const IMPORT_ACCEPT = '.mp3,.wav,.flac,.aiff,.aif,.m4a,.aac,.ogg,.oga,.opus,.wma,.mp4,.mov,.mkv,.webm,.avi,.m4v,.wmv,.flv,.3gp,.mpg,.mpeg,.ts,.mts,.m2ts,.vob';

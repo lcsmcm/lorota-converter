@@ -1371,6 +1371,476 @@ def save_mix():
     save_jobs()
     return jsonify(job)
 
+# ---------- preparar sets (aba DJ) ----------
+# Como no Rekordbox/Serato: analisa BPM, tom e energia, marca cues, organiza sets em ordem e
+# copia para o pendrive com os arquivos numerados (os CDJs e players mostram na ordem do nome),
+# mais uma playlist .m3u8, um rekordbox.xml (com cues e grade de batidas) e as etiquetas
+# (BPM, tom, cues do Serato) gravadas nas cópias.
+SETS_FILE = DOWNLOADS / "sets.json"
+MAJOR_NAMES = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
+MINOR_NAMES = ["Cm", "C#m", "Dm", "Ebm", "Em", "Fm", "F#m", "Gm", "G#m", "Am", "Bbm", "Bm"]
+# perfis de tom de Temperley (corpus Kostka-Payne): quanto cada nota "pesa" em cada tom
+KEY_MAJOR = [0.748, 0.060, 0.488, 0.082, 0.670, 0.460, 0.096, 0.715, 0.104, 0.366, 0.057, 0.400]
+KEY_MINOR = [0.712, 0.084, 0.474, 0.618, 0.049, 0.460, 0.105, 0.747, 0.404, 0.067, 0.133, 0.330]
+CUE_COLORS = ["#e5354f", "#ff9a3c", "#ffd23c", "#b8ff5c", "#3de0ff", "#4c7dff", "#8b5cff", "#ff3d8b"]
+TRACK_FIELDS = {"cues", "rating", "color", "comment", "energy", "key", "camelot"}
+
+
+def camelot(pc: int, minor: bool) -> str:
+    """Roda de Camelot: tons vizinhos (mesmo número, ±1, ou A↔B) combinam na mixagem."""
+    n = (8 + 7 * (pc - (9 if minor else 0))) % 12 or 12
+    return f"{n}{'A' if minor else 'B'}"
+
+
+def analyze_track(path: Path) -> dict:
+    """Tom (nome e Camelot) e energia de 1 a 10, a partir de até 6 minutos de som."""
+    import numpy as np
+
+    rate = 11025
+    raw = run_ffmpeg(["-v", "error", "-t", "360", "-i", str(path), "-ac", "1", "-ar", str(rate), "-f", "s16le", "-"],
+                     capture_output=True).stdout
+    x = np.frombuffer(raw[: len(raw) // 2 * 2], dtype=np.int16).astype(np.float32) / 32768
+    if len(x) < rate * 8:
+        return {}
+    size, hop = 8192, 4096
+    count = 1 + (len(x) - size) // hop
+    frames = np.lib.stride_tricks.as_strided(x, (count, size), (x.strides[0] * hop, x.strides[0]))
+    spec = np.abs(np.fft.rfft(frames * np.hanning(size), axis=1))
+    freqs = np.fft.rfftfreq(size, 1 / rate)
+
+    # cromagrama: a força de cada uma das 12 notas, de 60 a 2000 Hz. Cada nota da escala vale
+    # o pico dela (e não a soma dos pontos): as notas agudas de cada oitava têm mais pontos na
+    # análise e, somando, puxariam o resultado sempre para Bb/B
+    sel = (freqs >= 60) & (freqs <= 2000)
+    midi = 69 + 12 * np.log2(freqs[sel] / 440)
+    near = np.abs(midi - np.round(midi)) < 0.35
+    notes = np.round(midi).astype(int)
+    sub = spec[:, sel]
+    chroma_f = np.zeros((count, 12), np.float32)
+    for m in np.unique(notes[near]):
+        cols = near & (notes == m)
+        chroma_f[:, m % 12] += np.sqrt(sub[:, cols].max(axis=1))
+    loud = chroma_f.sum(axis=1)
+    keep = loud > np.percentile(loud, 30)  # ignora silêncios e partes muito baixas
+    chroma = (chroma_f[keep] / loud[keep, None]).sum(axis=0)
+
+    best, best_r = (0, True), -2.0
+    for minor, prof in ((False, KEY_MAJOR), (True, KEY_MINOR)):
+        for pc in range(12):
+            r = float(np.corrcoef(chroma, np.roll(prof, pc))[0, 1])
+            if r > best_r:
+                best, best_r = (pc, minor), r
+    pc, minor = best
+
+    # energia: volume (RMS das partes fortes) + quanto o som "bate" (fluxo espectral)
+    rms = np.sqrt((frames ** 2).mean(axis=1))
+    top = np.sort(rms)[len(rms) // 2:]
+    db = 20 * np.log10(max(float(top.mean()), 1e-6))
+    flux = np.maximum(np.diff(np.log1p(spec[:, freqs > 2000].sum(axis=1))), 0).mean()
+    score = 0.65 * np.clip((db + 24) / 16, 0, 1) + 0.35 * np.clip(flux / 0.35, 0, 1)
+    return {"key": (MINOR_NAMES if minor else MAJOR_NAMES)[pc], "camelot": camelot(pc, minor),
+            "energy": int(np.clip(round(1 + 9 * score), 1, 10)), "key_conf": round(best_r, 2)}
+
+
+@app.get("/api/analyze/<job_id>")
+def analyze(job_id):
+    """BPM, grade de batidas, tom e energia (fica guardado na lista)."""
+    job = editable_job(job_id)
+    if not job or job.get("format", "mp3") in VIDEO_FORMATS:
+        return jsonify(error="Arquivo não disponível"), 404
+    info = {}
+    if not job.get("duration"):
+        info["duration"] = round(media_duration(job_path(job)), 2)
+    if not job.get("bpm"):
+        info.update(detect_bpm(job_path(job)))
+    if not job.get("camelot"):
+        try:
+            info.update(analyze_track(job_path(job)))
+        except Exception:  # noqa: BLE001  (arquivo estranho: fica sem tom)
+            pass
+    with lock:
+        if job_id in jobs:
+            jobs[job_id].update(info)
+            job = dict(jobs[job_id])
+    if info:
+        save_jobs()
+    return jsonify({k: job.get(k) for k in ("bpm", "beat", "key", "camelot", "energy", "duration")})
+
+
+@app.post("/api/track/<job_id>")
+def track_prep(job_id):
+    """Guarda a preparação da música: cues, nota, cor, comentário, energia, tom."""
+    data = request.get_json(force=True) or {}
+    clean = {}
+    if "cues" in data:
+        cues = []
+        for c in (data["cues"] or [])[:8]:
+            try:
+                n, t = int(c["n"]), float(c["t"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if 0 <= n < 8 and t >= 0:
+                color = str(c.get("color") or CUE_COLORS[n])
+                cues.append({"n": n, "t": round(t, 3), "name": str(c.get("name") or "")[:40],
+                             "color": color if re.fullmatch(r"#[0-9a-fA-F]{6}", color) else CUE_COLORS[n]})
+        clean["cues"] = sorted(cues, key=lambda c: c["n"])
+    if "rating" in data:
+        clean["rating"] = max(0, min(5, int(data.get("rating") or 0)))
+    if "energy" in data:
+        clean["energy"] = max(1, min(10, int(data.get("energy") or 5)))
+    if "color" in data:
+        color = str(data.get("color") or "")
+        clean["color"] = color if re.fullmatch(r"#[0-9a-fA-F]{6}", color) else ""
+    if "comment" in data:
+        clean["comment"] = str(data.get("comment") or "")[:200]
+    if "camelot" in data and re.fullmatch(r"(1[0-2]|[1-9])[AB]", str(data["camelot"])):
+        num, letter = int(data["camelot"][:-1]), data["camelot"][-1]
+        minor = letter == "A"
+        pc = next(p for p in range(12) if camelot(p, minor) == f"{num}{letter}")
+        clean.update(camelot=f"{num}{letter}", key=(MINOR_NAMES if minor else MAJOR_NAMES)[pc])
+    with lock:
+        if job_id not in jobs:
+            return jsonify(error="Música não encontrada"), 404
+        jobs[job_id].update(clean)
+    save_jobs()
+    return jsonify(clean)
+
+
+def load_sets() -> list:
+    data = read_json(SETS_FILE, [])
+    return data if isinstance(data, list) else []
+
+
+@app.get("/api/sets")
+def get_sets():
+    return jsonify(sets=load_sets())
+
+
+@app.put("/api/sets")
+def put_sets():
+    """A página manda a lista inteira de sets (é pequena): nome, cor e as músicas em ordem."""
+    raw = (request.get_json(force=True) or {}).get("sets")
+    if not isinstance(raw, list):
+        return jsonify(error="Lista inválida"), 400
+    sets = []
+    for s in raw[:200]:
+        if not isinstance(s, dict) or not re.fullmatch(r"[\w-]{1,20}", str(s.get("id", ""))):
+            continue
+        tracks = [str(t) for t in (s.get("tracks") or []) if re.fullmatch(r"[\w-]{1,20}", str(t))][:1000]
+        sets.append({"id": s["id"], "name": str(s.get("name") or "Set")[:60], "tracks": tracks,
+                     "created": float(s.get("created") or time.time())})
+    SETS_FILE.write_text(json.dumps(sets, ensure_ascii=False, indent=1), encoding="utf-8")
+    return jsonify(ok=True)
+
+
+def list_drives() -> list[dict]:
+    """Pendrives e HDs externos (no Windows, também os discos internos, menos o do sistema)."""
+    out = []
+    if IS_WIN:
+        import ctypes
+        import string
+
+        k32 = ctypes.windll.kernel32
+        mask, sysdrive = k32.GetLogicalDrives(), os.environ.get("SystemDrive", "C:").upper()
+        for i, letter in enumerate(string.ascii_uppercase):
+            if not mask >> i & 1:
+                continue
+            root = f"{letter}:\\"
+            kind = k32.GetDriveTypeW(root)
+            if kind not in (2, 3) or f"{letter}:" == sysdrive:  # 2 = removível, 3 = disco
+                continue
+            label = ctypes.create_unicode_buffer(261)
+            fs = ctypes.create_unicode_buffer(261)
+            if not k32.GetVolumeInformationW(root, label, 261, None, None, None, fs, 261):
+                continue
+            try:
+                usage = shutil.disk_usage(root)
+            except OSError:
+                continue
+            out.append({"path": root, "name": label.value or ("Pendrive" if kind == 2 else "Disco"), "letter": letter,
+                        "removable": kind == 2, "fs": fs.value, "free": usage.free, "total": usage.total})
+    elif IS_MAC:
+        for vol in Path("/Volumes").iterdir() if Path("/Volumes").exists() else []:
+            if vol.is_symlink() or not vol.is_dir():
+                continue  # o disco do sistema aparece como atalho
+            try:
+                usage = shutil.disk_usage(vol)
+            except OSError:
+                continue
+            out.append({"path": str(vol), "name": vol.name, "letter": "", "removable": True, "fs": "",
+                        "free": usage.free, "total": usage.total})
+    return sorted(out, key=lambda d: (not d["removable"], d["path"]))
+
+
+@app.get("/api/drives")
+def drives():
+    return jsonify(drives=list_drives())
+
+
+def usb_name(s: str, limit: int = 110) -> str:
+    """Nome que qualquer pendrive (FAT32/exFAT) e CDJ aceitam."""
+    s = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", s)
+    s = re.sub(r"\s+", " ", s).strip(" .")
+    return s[:limit].rstrip(" .") or "Faixa"
+
+
+def track_label(job: dict) -> str:
+    artist = (job.get("uploader") or "").strip()
+    title = (job.get("title") or Path(job.get("file") or "faixa").stem).strip()
+    # sem artista, ou o título já traz "Artista - Música" (comum em músicas de selos e do SoundCloud)
+    if not artist or artist in ("Do computador", "Gravado no DJ") or artist.lower() in title.lower() or " - " in title:
+        return title
+    return f"{artist} - {title}"
+
+
+def serato_markers2(cues: list, color: str = "") -> bytes:
+    """Cues no formato do Serato (etiqueta 'Serato Markers2'): o Serato DJ lê direto do arquivo."""
+    import base64
+    import struct
+
+    def rgb(hexcolor: str) -> bytes:
+        return bytes.fromhex(hexcolor.lstrip("#")) if re.fullmatch(r"#?[0-9a-fA-F]{6}", hexcolor or "") else b"\xcc\x00\x00"
+
+    payload = b"\x01\x01"
+    if color:
+        payload += b"COLOR\x00" + struct.pack(">I", 4) + b"\x00" + rgb(color)
+    for c in cues:
+        name = (c.get("name") or "").encode("utf-8")
+        data = b"\x00" + bytes([c["n"]]) + struct.pack(">I", int(c["t"] * 1000)) + b"\x00" + rgb(c.get("color", "")) + b"\x00\x00" + name + b"\x00"
+        payload += b"CUE\x00" + struct.pack(">I", len(data)) + data
+    payload += b"\x00"
+    b64 = base64.b64encode(payload).rstrip(b"=")
+    b64 = b"\n".join(b64[i:i + 72] for i in range(0, len(b64), 72))
+    data = b"\x01\x01" + b64
+    return data + b"\x00" * max(0, 470 - len(data))
+
+
+def write_dj_tags(path: Path, job: dict) -> None:
+    """BPM, tom e comentário ("8A · Energia 7 · ...") nas etiquetas; cues do Serato no MP3."""
+    import mutagen
+
+    bpm = job.get("bpm")
+    key = job.get("key") or ""
+    note = " · ".join(x for x in (job.get("camelot"), f"Energia {job['energy']}" if job.get("energy") else "",
+                                    job.get("comment")) if x)
+    ext = path.suffix.lower()
+    if ext in (".mp3", ".wav", ".aiff", ".aif"):
+        from mutagen.id3 import COMM, GEOB, ID3, POPM, TBPM, TKEY
+
+        f = mutagen.File(path)
+        if f is None:
+            return
+        if f.tags is None:
+            f.add_tags()
+        tags = f.tags if isinstance(f.tags, ID3) else None
+        if tags is None:
+            return
+        if bpm:
+            tags.setall("TBPM", [TBPM(encoding=3, text=[str(round(bpm))])])
+        if key:
+            tags.setall("TKEY", [TKEY(encoding=3, text=[key])])
+        if note:
+            tags.setall("COMM", [COMM(encoding=3, lang="eng", desc="", text=[note])])
+        if job.get("rating"):
+            tags.setall("POPM", [POPM(email="Lorota", rating=[0, 1, 64, 128, 196, 255][job["rating"]], count=0)])
+        if ext == ".mp3" and (job.get("cues") or job.get("color")):
+            tags.delall("GEOB:Serato Markers2")
+            tags.add(GEOB(encoding=0, mime="application/octet-stream", filename="", desc="Serato Markers2",
+                          data=serato_markers2(job.get("cues") or [], job.get("color") or "")))
+        f.save(v2_version=3) if ext == ".mp3" else f.save()
+    elif ext == ".flac":
+        f = mutagen.File(path)
+        if bpm:
+            f["BPM"] = str(round(bpm))
+        if key:
+            f["INITIALKEY"] = key
+        if note:
+            f["COMMENT"] = note
+        f.save()
+    elif ext in (".m4a", ".mp4", ".aac"):
+        from mutagen.mp4 import MP4FreeForm
+
+        f = mutagen.File(path)
+        if bpm:
+            f["tmpo"] = [int(round(bpm))]
+        if key:
+            f["----:com.apple.iTunes:initialkey"] = [MP4FreeForm(key.encode())]
+        if note:
+            f["\xa9cmt"] = [note]
+        f.save()
+
+
+def rekordbox_xml(entries: list[tuple[str, list[tuple[dict, Path]]]]) -> str:
+    """rekordbox.xml: no Rekordbox, em Preferências > Avançado > rekordbox xml, aponte para este
+    arquivo; os sets aparecem com BPM, tom, cues e grade, prontos para exportar pro pendrive."""
+    from urllib.parse import quote
+    from xml.sax.saxutils import quoteattr
+
+    kinds = {".mp3": "MP3 File", ".wav": "WAV File", ".flac": "FLAC File", ".m4a": "M4A File", ".aiff": "AIFF File"}
+    ids, tracks, playlists = {}, [], []
+    for set_name, items in entries:
+        keys = []
+        for job, dest in items:
+            if str(dest) not in ids:
+                tid = ids[str(dest)] = len(ids) + 1
+                loc = "file://localhost/" + quote(dest.as_posix().lstrip("/"), safe="/:")
+                a = {"TrackID": tid, "Name": job.get("title") or dest.stem, "Artist": job.get("uploader") or "",
+                     "Kind": kinds.get(dest.suffix.lower(), "MP3 File"), "Size": dest.stat().st_size if dest.exists() else 0,
+                     "TotalTime": int(job.get("duration") or 0), "AverageBpm": f"{float(job.get('bpm') or 0):.2f}",
+                     "Tonality": job.get("key") or "", "Rating": [0, 51, 102, 153, 204, 255][job.get("rating") or 0],
+                     "Comments": " · ".join(x for x in (job.get("camelot"), job.get("comment")) if x), "Location": loc}
+                if job.get("color"):
+                    a["Colour"] = "0x" + job["color"].lstrip("#").upper()
+                inner = ""
+                if job.get("bpm"):
+                    inner += f'<TEMPO Inizio="{float(job.get("beat") or 0):.3f}" Bpm="{float(job["bpm"]):.2f}" Metro="4/4" Battito="1"/>'
+                for c in job.get("cues") or []:
+                    r, g, b = bytes.fromhex(c["color"].lstrip("#"))
+                    for num in (c["n"], -1):  # hot cue + memory cue no mesmo ponto
+                        inner += (f'<POSITION_MARK Name={quoteattr(c.get("name") or "")} Type="0" Start="{c["t"]:.3f}" Num="{num}"'
+                                  + (f' Red="{r}" Green="{g}" Blue="{b}"' if num >= 0 else "") + "/>")
+                attrs = " ".join(f"{k}={quoteattr(str(v))}" for k, v in a.items())
+                tracks.append(f"<TRACK {attrs}>{inner}</TRACK>")
+            keys.append(ids[str(dest)])
+        playlists.append(f'<NODE Name={quoteattr(set_name)} Type="1" KeyType="0" Entries="{len(keys)}">'
+                         + "".join(f'<TRACK Key="{k}"/>' for k in keys) + "</NODE>")
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<DJ_PLAYLISTS Version="1.0.0">'
+            f'<PRODUCT Name="Lorota Converter" Version="{APP_VERSION}" Company="Lorota"/>'
+            f'<COLLECTION Entries="{len(tracks)}">' + "".join(tracks) + "</COLLECTION>"
+            f'<PLAYLISTS><NODE Type="0" Name="ROOT" Count="{len(playlists)}">' + "".join(playlists) + "</NODE></PLAYLISTS></DJ_PLAYLISTS>\n")
+
+
+exports: dict[str, dict] = {}
+
+
+def _export_sets(eid: str, chosen: list[dict], dest: Path, opts: dict):
+    st = exports[eid]
+    try:
+        plan = []  # (nome do set, pasta, [(job, origem, nome final)])
+        with lock:
+            snapshot = {k: dict(v) for k, v in jobs.items()}
+        for s in chosen:
+            folder = dest / usb_name(s["name"], 60) if (len(chosen) > 1 or opts.get("subfolder", True)) else dest
+            items, used = [], set()
+            for i, tid in enumerate(t for t in s["tracks"] if t in snapshot):
+                job = snapshot[tid]
+                src = job_path(job)
+                if job.get("status") != "pronto" or not src.exists():
+                    continue
+                if not job.get("duration"):
+                    job["duration"] = media_duration(src)
+                base = usb_name(track_label(job))
+                name = f"{len(items) + 1:02d} - {base}" if opts.get("number", True) else base
+                final = name + src.suffix.lower()
+                while final.lower() in used:
+                    final = f"{name} ({len(used)}){src.suffix.lower()}"
+                used.add(final.lower())
+                items.append((job, src, final))
+            plan.append((s["name"], folder, items))
+        total = sum(src.stat().st_size for _, _, items in plan for _, src, _ in items)
+        if total > shutil.disk_usage(dest).free:
+            raise RuntimeError(f"Não cabe: precisa de {total / 1e9:.1f} GB e o destino tem {shutil.disk_usage(dest).free / 1e9:.1f} GB livres.")
+        st.update(total=total, count=sum(len(i) for _, _, i in plan))
+        done_bytes, xml_entries = 0, []
+        for set_name, folder, items in plan:
+            folder.mkdir(parents=True, exist_ok=True)
+            manifest = folder / ".lorota-set.json"
+            old = set(read_json(manifest, {}).get("files", []))
+            written = []
+            for job, src, final in items:
+                out = folder / final
+                st.update(step=final)
+                tmp = folder / f".copiando - {final}"  # mantém a extensão: as etiquetas dependem dela
+                with open(src, "rb") as fi, open(tmp, "wb") as fo:
+                    while chunk := fi.read(1 << 20):
+                        fo.write(chunk)
+                        done_bytes += len(chunk)
+                        st["done"] = done_bytes
+                if opts.get("tags", True):
+                    try:
+                        write_dj_tags(tmp, job)
+                    except Exception:  # noqa: BLE001  (etiqueta é bônus: o arquivo vai mesmo assim)
+                        pass
+                os.replace(tmp, out)
+                written.append(final)
+                st["copied"] = st.get("copied", 0) + 1
+            for stale in old - set(written):  # músicas que saíram do set ou mudaram de posição
+                (folder / stale).unlink(missing_ok=True)
+            if opts.get("m3u", True):
+                lines = ["#EXTM3U", f"#PLAYLIST:{set_name}"]
+                for (job, _, final) in items:
+                    lines += [f"#EXTINF:{int(job.get('duration') or 0)},{track_label(job)}", final]
+                (folder / f"00 - {usb_name(set_name, 60)}.m3u8").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            manifest.unlink(missing_ok=True)  # oculto: o Windows não deixa sobrescrever, só apagar e criar de novo
+            manifest.write_text(json.dumps({"set": set_name, "files": written, "date": time.strftime("%Y-%m-%d %H:%M")},
+                                           ensure_ascii=False), encoding="utf-8")
+            if IS_WIN:
+                subprocess.run(["attrib", "+h", str(manifest)], creationflags=subprocess.CREATE_NO_WINDOW, capture_output=True)
+            xml_entries.append((set_name, [(job, folder / final) for job, _, final in items]))
+        if opts.get("rekordbox", True):
+            (dest / "rekordbox - Lorota.xml").write_text(rekordbox_xml(xml_entries), encoding="utf-8")
+        st.update(status="pronto", step="", folder=str(plan[0][1] if len(plan) == 1 else dest))
+    except Exception as e:  # noqa: BLE001
+        st.update(status="erro", error=str(e) if isinstance(e, RuntimeError) else f"Não deu para copiar: {e}")
+
+
+@app.post("/api/sets/export")
+def export_sets():
+    data = request.get_json(force=True) or {}
+    dest = Path(str(data.get("dest") or ""))
+    if not str(dest) or not dest.is_dir():
+        return jsonify(error="Escolha um pendrive ou uma pasta."), 400
+    wanted = set(data.get("sets") or [])
+    chosen = [s for s in load_sets() if s["id"] in wanted]
+    if not chosen or not any(s["tracks"] for s in chosen):
+        return jsonify(error="O set está vazio."), 400
+    if data.get("folder") and len(chosen) == 1:
+        chosen = [{**chosen[0], "name": str(data["folder"])}]
+    eid = uuid.uuid4().hex[:8]
+    exports[eid] = {"status": "copiando", "done": 0, "total": 0, "copied": 0, "count": 0, "step": "", "error": ""}
+    threading.Thread(target=_export_sets, args=(eid, chosen, dest, data.get("options") or {}), daemon=True).start()
+    return jsonify(id=eid)
+
+
+@app.get("/api/sets/export/<eid>")
+def export_status(eid):
+    st = exports.get(eid)
+    return jsonify(st) if st else (jsonify(error="?"), 404)
+
+
+@app.post("/api/sets/export/<eid>/open")
+def export_open(eid):
+    st = exports.get(eid)
+    if not st or not st.get("folder"):
+        return jsonify(error="?"), 404
+    show_in_folder(Path(st["folder"]))
+    return jsonify(ok=True)
+
+
+@app.post("/api/import-folder")
+def import_folder():
+    """Na janela do app: traz todas as músicas de uma pasta (e subpastas) para a biblioteca."""
+    if not import_guard() or not request.is_json:
+        return jsonify(error="Pedido inválido"), 403
+    root = Path(str(request.get_json().get("path") or ""))
+    if not root.is_dir():
+        return jsonify(error="Pasta não encontrada."), 400
+    audio = {e for e in IMPORT_EXTS if e not in VIDEO_FORMATS and e not in ("wmv", "flv", "m4v", "3gp", "mpg", "ts")}
+    files = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower().lstrip(".") in audio and not p.name.startswith("."))[:2000]
+    with lock:
+        known = {Path(j["path"]): j for j in jobs.values() if j.get("path")}
+    out, errors = [], []
+    for p in files:
+        if p in known:
+            out.append(known[p])
+            continue
+        try:
+            out.append(import_file(p))
+        except ValueError as e:
+            errors.append(str(e))
+    return jsonify(jobs=out, errors=errors[:20], found=len(files)), (200 if out else 400)
+
+
 # ---------- apoie o projeto (Pix) ----------
 # "Pix copia e cola" no padrão do Banco Central (BR Code), montado aqui mesmo: sem internet e sem
 # serviço de pagamento no meio. Quem apoia lê o QR no app do banco, confere o nome e confirma.
