@@ -128,10 +128,23 @@ def save_jobs():
         pass
 
 
+def fix_mojibake(text):
+    """Conserta acentos lidos errado ("MarÃ© Alta" -> "Maré Alta"): versões antigas liam as etiquetas
+    do ffmpeg (que fala UTF-8) com a codificação do Windows."""
+    if not isinstance(text, str) or not re.search(r"[ÃÂ][\x80-\xbf\u0152-\u2122]", text):
+        return text
+    try:
+        return text.encode("cp1252").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return text
+
+
 def load_jobs():
     for j in read_json(JOBS_FILE, []):
         if not j.get("file") or not j.get("id"):
             continue
+        for k in ("title", "uploader"):
+            j[k] = fix_mojibake(j.get(k))
         if job_path(j).exists():
             jobs[j["id"]] = j
         else:
@@ -616,7 +629,7 @@ def write_song_tags(path: Path, fmt: str, artist: str = "", title: str = "", alb
 def loudness(path: Path) -> tuple[float, float]:
     """Volume médio (LUFS, como as plataformas medem) e pico real (dBTP)."""
     err = run_ffmpeg(["-hide_banner", "-nostats", "-i", str(path), "-map", "0:a:0", "-af", "ebur128=peak=true", "-f", "null", "-"],
-                     capture_output=True, text=True, errors="ignore").stderr
+                     capture_output=True, text=True, encoding="utf-8", errors="ignore").stderr
     i = re.findall(r"I:\s+(-?[\d.]+) LUFS", err)
     pk = re.findall(r"Peak:\s+(-?[\d.]+) dBFS", err)
     return (float(i[-1]) if i else 0.0), (float(pk[-1]) if pk else 0.0)
@@ -1064,7 +1077,7 @@ def run_ffmpeg(args: list, **kw) -> subprocess.CompletedProcess:
 
 def media_duration(path: Path) -> float:
     """Duração em segundos, lida do cabeçalho pelo ffmpeg."""
-    err = run_ffmpeg(["-i", str(path)], capture_output=True, text=True, errors="ignore").stderr
+    err = run_ffmpeg(["-i", str(path)], capture_output=True, text=True, encoding="utf-8", errors="ignore").stderr
     m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", err)
     return int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0.0
 
@@ -1171,7 +1184,7 @@ _has_rubberband: list = []
 def has_rubberband() -> bool:
     """O ffmpeg tem o rubberband (muda tom/velocidade com mais qualidade)?"""
     if not _has_rubberband:
-        out = run_ffmpeg(["-hide_banner", "-filters"], capture_output=True, text=True, errors="ignore").stdout
+        out = run_ffmpeg(["-hide_banner", "-filters"], capture_output=True, text=True, encoding="utf-8", errors="ignore").stdout
         _has_rubberband.append(" rubberband " in out)
     return _has_rubberband[0]
 
@@ -1235,7 +1248,7 @@ def edit_audio(job_id):
     if data.get("normalize"):
         # 1ª passada: mede o pico do resultado; 2ª: sobe/desce o volume para o pico ficar em -0,3 dB
         err = run_ffmpeg(["-i", str(src), "-filter_complex", graph + ",volumedetect", "-f", "null", "-"],
-                         capture_output=True, text=True, errors="ignore").stderr
+                         capture_output=True, text=True, encoding="utf-8", errors="ignore").stderr
         m = re.search(r"max_volume: (-?[\d.]+) dB", err)
         gain = -0.3 - float(m[1]) if m else 0.0
     if abs(gain) >= 0.05:
@@ -1258,7 +1271,7 @@ def edit_audio(job_id):
         args += ["-map", "0:v?", "-c:v", "copy", "-disposition:v", "attached_pic", "-c:a", "flac", "-map_metadata", "0"]
     else:
         args += ["-c:a", "pcm_s24le", "-map_metadata", "0"]
-    result = run_ffmpeg(args + [str(tmp)], capture_output=True, text=True, errors="ignore")
+    result = run_ffmpeg(args + [str(tmp)], capture_output=True, text=True, encoding="utf-8", errors="ignore")
     if result.returncode != 0 or not tmp.exists():
         tmp.unlink(missing_ok=True)
         return jsonify(error="Não deu para salvar a edição. " + (result.stderr.strip().splitlines() or [""])[-1][:200]), 500
@@ -1300,7 +1313,7 @@ def ringtone(job_id):
     args = ["-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{length:.3f}", "-i", str(src), "-map", "0:a:0", "-af", af]
     args += (["-c:a", "aac", "-b:a", "256k", "-f", "ipod"] if iphone else ["-c:a", "libmp3lame", "-b:a", "256k", "-id3v2_version", "3"])
     args += ["-metadata", f"title={(job.get('title') or src.stem)[:80]} (toque)", str(tmp)]
-    r = run_ffmpeg(args, capture_output=True, text=True, errors="ignore")
+    r = run_ffmpeg(args, capture_output=True, text=True, encoding="utf-8", errors="ignore")
     if r.returncode != 0 or not tmp.exists():
         tmp.unlink(missing_ok=True)
         return jsonify(error="Não deu para fazer o toque. " + (r.stderr.strip().splitlines() or [""])[-1][:200]), 500
@@ -1341,7 +1354,7 @@ ROTATIONS = {90: "transpose=1", 180: "transpose=1,transpose=1", 270: "transpose=
 
 
 def media_info(path: Path) -> dict:
-    err = run_ffmpeg(["-i", str(path)], capture_output=True, text=True, errors="ignore").stderr
+    err = run_ffmpeg(["-i", str(path)], capture_output=True, text=True, encoding="utf-8", errors="ignore").stderr
     m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", err)
     dur = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0.0
     streams = [l for l in err.splitlines() if l.strip().startswith("Stream #")]
@@ -1450,7 +1463,7 @@ def _render_run(new_id, args, out, tmp, length, fail, done):
     flags = subprocess.CREATE_NO_WINDOW if IS_WIN else 0
     try:
         proc = subprocess.Popen([FFMPEG or "ffmpeg", "-hide_banner", "-progress", "pipe:1", "-nostats", *args],
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="ignore",
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="ignore",
                                 creationflags=flags)
         err_lines: list = []
         threading.Thread(target=lambda: err_lines.extend(proc.stderr), daemon=True).start()
@@ -1538,7 +1551,7 @@ def edit_video(job_id):
                 apre, _, ameas = cut_graph(segs, video=False, audio=True)
                 graph = ";".join(x for x in (apre, ameas + ",volumedetect") if x)
                 err = run_ffmpeg(["-i", str(src), "-filter_complex", graph, "-f", "null", "-"],
-                                 capture_output=True, text=True, errors="ignore").stderr
+                                 capture_output=True, text=True, encoding="utf-8", errors="ignore").stderr
                 m = re.search(r"max_volume: (-?[\d.]+) dB", err)
                 gain = -0.3 - float(m[1]) if m else 0.0
             if abs(gain) >= 0.05:
@@ -1599,7 +1612,7 @@ def make_gif(job_id):
     out = folder / unique_name(f"{src.stem} (gif).gif", set(), folder)
     tmp = folder / f".{out.stem}.editando.gif"
     r = run_ffmpeg(["-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(src),
-                    "-filter_complex", f"[0:v:0]{chain}", "-loop", "0", str(tmp)], capture_output=True, text=True, errors="ignore")
+                    "-filter_complex", f"[0:v:0]{chain}", "-loop", "0", str(tmp)], capture_output=True, text=True, encoding="utf-8", errors="ignore")
     if r.returncode != 0 or not tmp.exists():
         tmp.unlink(missing_ok=True)
         return jsonify(error="Não deu para fazer o GIF. " + (r.stderr.strip().splitlines() or [""])[-1][:200]), 500
@@ -1629,7 +1642,7 @@ _cover_cache: dict = {}
 
 def probe(path: Path) -> dict:
     """Lê do cabeçalho: duração, o que o arquivo tem (som, imagem, capa), codecs e as etiquetas."""
-    err = run_ffmpeg(["-i", str(path)], capture_output=True, text=True, errors="ignore").stderr
+    err = run_ffmpeg(["-i", str(path)], capture_output=True, text=True, encoding="utf-8", errors="ignore").stderr
     m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", err)
     streams = [ln for ln in err.splitlines() if ln.strip().startswith("Stream #")]
     audio = next((ln for ln in streams if "Audio:" in ln), "")
