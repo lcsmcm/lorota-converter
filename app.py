@@ -37,7 +37,7 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
 
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.0.1"
 REPO = "lcsmcm/lorota-converter"
 FROZEN = getattr(sys, "frozen", False)  # rodando como .exe/.app (PyInstaller)
 IS_WIN = sys.platform == "win32"
