@@ -81,6 +81,7 @@ def find_ffmpeg() -> str | None:
 FFMPEG = find_ffmpeg()
 
 VIDEO_FORMATS = {"mp4", "mov", "mkv", "webm", "avi"}
+DOWNLOAD_AUDIO = {"mp3", "wav", "flac", "m4a"}
 
 app = Flask(__name__, static_folder=str(RES_DIR / "static"))
 logging.getLogger("werkzeug").setLevel(logging.ERROR)  # não registra cada pedido da página (menos trabalho à toa)
@@ -152,6 +153,13 @@ def save_settings(settings: dict):
         SETTINGS_FILE.write_text(json.dumps(settings, ensure_ascii=False, indent=1), encoding="utf-8")
     except OSError:
         pass
+
+
+OPTS_DEFAULT = {"playlist_folder": True, "number": True, "normalize": False, "lyrics": True, "skip_dupes": True}
+
+
+def conv_opts() -> dict:
+    return {**OPTS_DEFAULT, **{k: bool(v) for k, v in (load_settings().get("opts") or {}).items() if k in OPTS_DEFAULT}}
 
 
 def save_dir() -> Path:
@@ -424,10 +432,19 @@ def _run_job(job_id: str, url: str, quality: str, fmt: str, res: str = "1080"):
             {"key": "FFmpegExtractAudio", "preferredcodec": "wav"},
         ]
         opts["postprocessor_args"] = {"extractaudio": ["-c:a", "pcm_s24le"]}
-    else:
+    elif fmt == "flac":
+        # FLAC: sem perda, com capa e etiquetas (menor que o WAV)
         opts["writethumbnail"] = True
         opts["postprocessors"] = [
-            {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": quality},
+            {"key": "FFmpegExtractAudio", "preferredcodec": "flac"},
+            {"key": "FFmpegMetadata"},
+            {"key": "EmbedThumbnail"},
+        ]
+    else:
+        # MP3 ou M4A (AAC, o preferido do iPhone/Apple Music), com capa
+        opts["writethumbnail"] = True
+        opts["postprocessors"] = [
+            {"key": "FFmpegExtractAudio", "preferredcodec": fmt, "preferredquality": quality},
             {"key": "FFmpegMetadata"},
             {"key": "EmbedThumbnail"},
         ]
@@ -445,9 +462,34 @@ def _run_job(job_id: str, url: str, quality: str, fmt: str, res: str = "1080"):
         if sp and fmt == "mp3":
             update(job_id, status="colocando capa do Spotify")
             retag_mp3(mp3s[0], sp)
-        # move o arquivo pronto pra pasta escolhida (sem sobrescrever nada que já esteja lá)
+        cfg, extra = conv_opts(), dict(jobs.get(job_id) or {})
+        if fmt in DOWNLOAD_AUDIO:
+            artist, title = song_names(info, sp)
+            if cfg["normalize"]:
+                update(job_id, status="acertando o volume")
+                normalize_audio(mp3s[0], fmt, quality)
+            lyrics = ""
+            if cfg["lyrics"] and fmt != "wav":
+                update(job_id, status="procurando a letra")
+                lyrics = fetch_lyrics(artist, title, info.get("duration") or 0)
+            try:
+                sp_done = bool(sp) and fmt == "mp3"  # o MP3 do Spotify já ganhou as etiquetas certas
+                write_song_tags(mp3s[0], fmt, artist="" if sp_done else artist, title="" if sp_done else title,
+                                album=extra.get("album", ""), track=extra.get("track", 0) if extra.get("album") else 0, lyrics=lyrics)
+            except Exception:  # noqa: BLE001  (etiqueta é bônus)
+                pass
+            if lyrics:
+                update(job_id, lyrics=True)
+        # move o arquivo pronto pra pasta escolhida (sem sobrescrever nada que já esteja lá);
+        # música de playlist pode ir para uma pasta com o nome dela, numerada na ordem
         dest_dir = save_dir()
-        dest = dest_dir / unique_name(mp3s[0].name, set(), dest_dir)
+        name = mp3s[0].name
+        if extra.get("folder") and cfg["playlist_folder"]:
+            dest_dir = dest_dir / safe_name(extra["folder"])[:80].rstrip(" .")
+            dest_dir.mkdir(parents=True, exist_ok=True)
+        if extra.get("track") and cfg["number"]:
+            name = f"{int(extra['track']):02d} - {name}"
+        dest = dest_dir / unique_name(name, set(), dest_dir)
         shutil.move(str(mp3s[0]), dest)
         shutil.rmtree(job_dir, ignore_errors=True)
         update(
@@ -467,6 +509,178 @@ def _run_job(job_id: str, url: str, quality: str, fmt: str, res: str = "1080"):
         update(job_id, status="erro", error=friendly_error(msg))
 
 
+def song_names(info: dict, sp: dict | None) -> tuple[str, str]:
+    """Artista e nome da música (para etiquetas e letra)."""
+    if sp:
+        return sp["artist"], sp["title"]
+    artist = info.get("artist") or info.get("creator") or ""
+    title = info.get("track") or info.get("title") or ""
+    if not artist and " - " in title:  # "Artista - Música (Official Video)"
+        artist, title = title.split(" - ", 1)
+    artist = artist or info.get("uploader") or ""
+    artist = re.sub(r"\s*-\s*Topic$|VEVO$", "", artist).strip()
+    return artist.split(",")[0].strip(), title.strip()
+
+
+def clean_title(t: str) -> str:
+    t = re.sub(r"[\(\[][^)\]]*(official|video|lyric|letra|audio|clipe|visualizer|hd|4k|remaster)[^)\]]*[\)\]]", "", t, flags=re.I)
+    t = re.sub(r"\s+(ft\.?|feat\.?|part\.?)\s.*$", "", t, flags=re.I)
+    return re.sub(r"\s+", " ", t).strip(" -")
+
+
+def fetch_lyrics(artist: str, title: str, duration: float = 0) -> str:
+    """Letra pelo LRCLIB (base aberta e gratuita de letras). Vazio se não achar."""
+    from urllib.parse import urlencode
+
+    title = clean_title(title)
+    if not title:
+        return ""
+    ua = {"User-Agent": f"LorotaConverter/{APP_VERSION} (https://github.com/{REPO})"}
+    tries = []
+    if artist:
+        q = {"artist_name": artist, "track_name": title}
+        if duration:
+            q["duration"] = int(duration)
+        tries.append("https://lrclib.net/api/get?" + urlencode(q))
+    tries.append("https://lrclib.net/api/search?" + urlencode({"q": f"{artist} {title}".strip()}))
+    for url in tries:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=ua), timeout=8) as r:
+                data = json.loads(r.read())
+        except Exception:  # noqa: BLE001
+            continue
+        if isinstance(data, list):  # busca: a primeira com letra e duração parecida
+            data = next((d for d in data if d.get("plainLyrics") and (not duration or abs((d.get("duration") or 0) - duration) < 8)), None)
+        if data and data.get("plainLyrics") and not data.get("instrumental"):
+            return data["plainLyrics"].strip()[:20000]
+    return ""
+
+
+def write_song_tags(path: Path, fmt: str, artist: str = "", title: str = "", album: str = "", track: int = 0, lyrics: str = ""):
+    """Artista/título limpos, álbum e número da playlist e letra (aparece no celular e nos players)."""
+    import mutagen
+
+    title = clean_title(title) if title else ""
+    if fmt in ("mp3", "wav"):
+        from mutagen.id3 import ID3, TALB, TIT2, TPE1, TRCK, USLT
+
+        f = mutagen.File(path)
+        if f is None:
+            return
+        if f.tags is None:
+            f.add_tags()
+        t = f.tags
+        if not isinstance(t, ID3):
+            return
+        if artist and not t.get("TPE1"):
+            t.setall("TPE1", [TPE1(encoding=3, text=[artist])])
+        if title:
+            t.setall("TIT2", [TIT2(encoding=3, text=[title])])
+        if album:
+            t.setall("TALB", [TALB(encoding=3, text=[album])])
+        if track:
+            t.setall("TRCK", [TRCK(encoding=3, text=[str(track)])])
+        if lyrics:
+            t.setall("USLT", [USLT(encoding=3, lang="por", desc="", text=lyrics)])
+        f.save(v2_version=3) if fmt == "mp3" else f.save()
+    elif fmt == "flac":
+        f = mutagen.File(path)
+        if artist and not f.get("ARTIST"):
+            f["ARTIST"] = artist
+        if title:
+            f["TITLE"] = title
+        if album:
+            f["ALBUM"] = album
+        if track:
+            f["TRACKNUMBER"] = str(track)
+        if lyrics:
+            f["LYRICS"] = lyrics
+        f.save()
+    elif fmt == "m4a":
+        f = mutagen.File(path)
+        if artist and not f.get("\xa9ART"):
+            f["\xa9ART"] = [artist]
+        if title:
+            f["\xa9nam"] = [title]
+        if album:
+            f["\xa9alb"] = [album]
+        if track:
+            f["trkn"] = [(track, 0)]
+        if lyrics:
+            f["\xa9lyr"] = [lyrics]
+        f.save()
+
+
+def loudness(path: Path) -> tuple[float, float]:
+    """Volume médio (LUFS, como as plataformas medem) e pico real (dBTP)."""
+    err = run_ffmpeg(["-hide_banner", "-nostats", "-i", str(path), "-map", "0:a:0", "-af", "ebur128=peak=true", "-f", "null", "-"],
+                     capture_output=True, text=True, errors="ignore").stderr
+    i = re.findall(r"I:\s+(-?[\d.]+) LUFS", err)
+    pk = re.findall(r"Peak:\s+(-?[\d.]+) dBFS", err)
+    return (float(i[-1]) if i else 0.0), (float(pk[-1]) if pk else 0.0)
+
+
+NORM_TARGET = -11.0  # LUFS: forte como música de festa/streaming, sem achatar demais
+
+
+def normalize_audio(path: Path, fmt: str, quality: str = "320") -> float:
+    """Deixa a música no mesmo volume das outras (-11 LUFS). Se for preciso subir mais do que
+    cabe, um limitador segura os picos. Devolve o ganho aplicado em dB."""
+    lufs, peak = loudness(path)
+    if not lufs or lufs < -60:
+        return 0.0
+    gain = NORM_TARGET - lufs
+    if abs(gain) < 0.5:
+        return 0.0
+    af = f"volume={gain:.2f}dB"
+    if peak + gain > -1:
+        af += ",alimiter=limit=0.891:level=false:attack=3:release=60"
+    codec = {"mp3": ["-c:a", "libmp3lame", "-b:a", f"{quality}k"], "m4a": ["-c:a", "aac", "-b:a", f"{quality}k"],
+             "flac": ["-c:a", "flac"], "wav": ["-c:a", "pcm_s24le"]}[fmt]
+    tmp = path.with_name(f".norm{path.suffix}")
+    cover = ["-map", "0:v?", "-c:v", "copy"] if fmt in ("mp3", "m4a", "flac") else []
+    args = ["-y", "-v", "error", "-i", str(path), "-map", "0:a:0", *cover, "-af", af, *codec, "-map_metadata", "0"]
+    if fmt == "mp3":
+        args += ["-id3v2_version", "3"]
+    if fmt == "m4a":
+        args += ["-disposition:v", "attached_pic"]
+    r = run_ffmpeg([*args, str(tmp)], capture_output=True)
+    if r.returncode == 0 and tmp.exists() and tmp.stat().st_size > 1000:
+        tmp.replace(path)
+        return gain
+    tmp.unlink(missing_ok=True)
+    return 0.0
+
+
+def find_done(url: str, fmt: str) -> dict | None:
+    """Já baixou esse mesmo link nesse formato (e o arquivo ainda existe)?"""
+    with lock:
+        cands = [j for j in jobs.values() if j.get("url") == url and j.get("format") == fmt and j.get("status") == "pronto"]
+    return next((j for j in cands if job_path(j).exists()), None)
+
+
+@app.get("/api/search")
+def search():
+    """Busca pelo nome (YouTube): devolve as 6 primeiras para escolher."""
+    q = (request.args.get("q") or "").strip()[:200]
+    if not q:
+        return jsonify(results=[])
+    try:
+        with get_ytdlp().YoutubeDL({"quiet": True, "no_warnings": True, "extract_flat": True, "skip_download": True}) as ydl:
+            info = ydl.extract_info(f"ytsearch6:{q}", download=False)
+    except Exception:  # noqa: BLE001
+        return jsonify(error="A busca não respondeu. Confira a internet."), 502
+    out = []
+    for e in info.get("entries") or []:
+        if not e or not e.get("id"):
+            continue
+        thumbs = e.get("thumbnails") or []
+        out.append({"url": f"https://www.youtube.com/watch?v={e['id']}", "title": e.get("title") or "",
+                    "channel": e.get("channel") or e.get("uploader") or "", "duration": e.get("duration") or 0,
+                    "views": e.get("view_count") or 0, "thumb": (thumbs[0]["url"] if thumbs else f"https://i.ytimg.com/vi/{e['id']}/mqdefault.jpg")})
+    return jsonify(results=out)
+
+
 @app.get("/")
 def index():
     return send_from_directory(app.static_folder, "index.html")
@@ -479,7 +693,7 @@ def start_download():
     quality = str(data.get("quality") or "320")
     if quality not in {"128", "192", "256", "320"}:
         quality = "320"
-    fmt = data.get("format") if data.get("format") in {"mp3", "wav", *VIDEO_FORMATS} else "mp3"
+    fmt = data.get("format") if data.get("format") in {*DOWNLOAD_AUDIO, *VIDEO_FORMATS} else "mp3"
     res = str(data.get("res") or "1080")
     if res not in {"max", "1080", "720", "480"}:
         res = "1080"
@@ -499,18 +713,28 @@ def start_download():
             if isinstance(e, RuntimeError) and not str(e).startswith("ERROR"):
                 return jsonify(error=str(e)), 400
             return jsonify(error="Não consegui abrir essa playlist. Confira se o link está certo e se ela é pública."), 400
+    skip = conv_opts()["skip_dupes"] and not data.get("force")
     if coll:
-        created = [new_job(t["url"], quality, fmt, res, title=t["title"]) for t in coll["tracks"]]
-        return jsonify(playlist=coll["name"], kind=coll["kind"], jobs=created)
+        created, skipped = [], 0
+        for i, t in enumerate(coll["tracks"]):
+            if skip and find_done(t["url"], fmt):
+                skipped += 1
+                continue
+            created.append(new_job(t["url"], quality, fmt, res, title=t["title"],
+                                   extra={"folder": coll["name"], "album": coll["name"], "track": i + 1}))
+        return jsonify(playlist=coll["name"], kind=coll["kind"], jobs=created, skipped=skipped)
 
+    dup = find_done(url, fmt) if skip else None
+    if dup:
+        return jsonify(duplicate={k: dup.get(k) for k in ("id", "title", "file", "path")})
     return jsonify(new_job(url, quality, fmt, res))
 
 
-def new_job(url: str, quality: str, fmt: str, res: str, title: str | None = None) -> dict:
+def new_job(url: str, quality: str, fmt: str, res: str, title: str | None = None, extra: dict | None = None) -> dict:
     job_id = uuid.uuid4().hex[:10]
     with lock:
         jobs[job_id] = {"id": job_id, "url": url, "status": "na fila", "progress": 0, "title": title or url,
-                        "format": fmt, "quality": quality, "res": res, "created": time.time(), "downloaded": False}
+                        "format": fmt, "quality": quality, "res": res, "created": time.time(), "downloaded": False, **(extra or {})}
         job = dict(jobs[job_id])
     threading.Thread(target=run_job, args=(job_id, url, quality, fmt, res), daemon=True).start()
     return job
@@ -557,13 +781,17 @@ def delete_job(job_id):
 @app.get("/api/settings")
 def get_settings():
     folder = save_dir()
-    return jsonify(save_folder=str(folder), is_default=(folder == DEFAULT_SAVE))
+    return jsonify(save_folder=str(folder), is_default=(folder == DEFAULT_SAVE), opts=conv_opts())
 
 
 @app.post("/api/settings")
 def set_settings():
     data = request.get_json(force=True)
     settings = load_settings()
+    if isinstance(data.get("opts"), dict):  # só as opções do Converter
+        settings["opts"] = {**conv_opts(), **{k: bool(v) for k, v in data["opts"].items() if k in OPTS_DEFAULT}}
+        save_settings(settings)
+        return get_settings()
     if data.get("reset"):
         settings.pop("save_folder", None)
     else:
@@ -656,7 +884,7 @@ def reveal(job_id):
 
 
 # ---------- editor de áudio ----------
-AUDIO_FORMATS = {"mp3", "wav"}
+AUDIO_FORMATS = {"mp3", "wav", "flac", "m4a"}
 PEAK_RATE = 16000          # amostras por segundo usadas só para desenhar a onda
 _peaks_cache: dict = {}    # (id, mtime) -> {"duration", "peaks"}
 
@@ -777,7 +1005,7 @@ def edit_audio(job_id):
         return jsonify(error="Arquivo não disponível"), 404
     fmt = job.get("format", "mp3")
     if fmt not in AUDIO_FORMATS:
-        return jsonify(error="O editor de áudio funciona com MP3 e WAV."), 400
+        return jsonify(error="O editor de áudio funciona com MP3, WAV, FLAC e M4A."), 400
     data = request.get_json(force=True)
     src = job_path(job)
     dur = media_duration(src)
@@ -806,6 +1034,11 @@ def edit_audio(job_id):
         args += ["-map", "0:v?", "-c:v", "copy", "-disposition:v", "attached_pic",
                  "-c:a", "libmp3lame", "-b:a", f"{job.get('quality') or '320'}k",
                  "-map_metadata", "0", "-id3v2_version", "3"]
+    elif fmt == "m4a":
+        args += ["-map", "0:v?", "-c:v", "copy", "-disposition:v", "attached_pic",
+                 "-c:a", "aac", "-b:a", f"{job.get('quality') or '256'}k", "-map_metadata", "0"]
+    elif fmt == "flac":
+        args += ["-map", "0:v?", "-c:v", "copy", "-disposition:v", "attached_pic", "-c:a", "flac", "-map_metadata", "0"]
     else:
         args += ["-c:a", "pcm_s24le", "-map_metadata", "0"]
     result = run_ffmpeg(args + [str(tmp)], capture_output=True, text=True, errors="ignore")

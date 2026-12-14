@@ -111,6 +111,27 @@
   .vnote.show { display: block; animation: fadeUp .3s both; }
 
   .hint { color: var(--muted); font-size: 13px; margin: 14px 4px 0; }
+  /* busca pelo nome */
+  .sr { margin-top: 12px; border: 1px solid var(--line); border-radius: 16px; background: rgba(0, 0, 0, .22); padding: 10px; }
+  .sr-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 4px 8px; color: var(--muted); font-size: 13px; }
+  .sr-list { display: grid; gap: 6px; }
+  .sr-it { display: grid; grid-template-columns: 96px 1fr auto; gap: 12px; align-items: center; padding: 6px; border-radius: 12px; }
+  .sr-it:hover { background: rgba(255, 255, 255, .05); }
+  .sr-it img { width: 96px; height: 54px; object-fit: cover; border-radius: 8px; background: rgba(255, 255, 255, .06); }
+  .sr-it .t { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .sr-it .c { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .sr-it .go { padding: 9px 14px; font-size: 13px; }
+  .sr-empty { color: var(--muted); font-size: 13px; padding: 12px 6px; }
+  .sr-load { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; padding: 12px 6px; }
+  /* opções do Converter */
+  .copts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px; margin-top: 10px; }
+  .copts[hidden] { display: none; }
+  .copt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0, 0, 0, .18); cursor: pointer; }
+  .copt input { flex: none; width: 16px !important; height: 16px; margin: 2px 0 0; padding: 0; accent-color: var(--pink); }
+  .copt b { display: block; font-size: 13px; }
+  .copt small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; line-height: 1.35; }
+  #optBtn[aria-expanded="true"] { background: rgba(255, 61, 139, .2); }
+  @media (max-width: 600px) { .sr-it { grid-template-columns: 72px 1fr; } .sr-it img { width: 72px; height: 40px; } .sr-it .go { grid-column: 1 / -1; } }
   .hint b { color: var(--text); font-weight: 600; }
   .savebar { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 8px 8px 8px 14px; border-radius: 14px;
     background: rgba(0, 0, 0, .25); border: 1px solid var(--line); font-size: 13px; }
@@ -124,6 +145,9 @@
   .chg.reset { color: var(--muted); }
   .chg[hidden] { display: none; }
   .savebar.flash { animation: flash 1s ease-out; }
+  #list > li.flash { animation: flash 1.2s ease-out; }
+  .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .2); border-top-color: var(--pink); animation: spin .8s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes flash { 0% { border-color: var(--lime); box-shadow: 0 0 0 4px rgba(184, 255, 92, .25); } }
 
   /* ---------- lista ---------- */
@@ -149,7 +173,8 @@
   .meta { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
   .tag { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .06em; padding: 1px 7px; border-radius: 6px; margin-right: 6px;
     background: rgba(255, 61, 139, .18); color: #ff9cc3; }
-  .tag.wav { background: rgba(47, 224, 208, .16); color: #8ff5ea; }
+  .tag.wav, .tag.flac { background: rgba(47, 224, 208, .16); color: #8ff5ea; }
+  .tag.m4a { background: rgba(255, 176, 32, .16); color: #ffd27a; }
   .tag.mp4, .tag.mov, .tag.mkv, .tag.webm, .tag.avi { background: rgba(138, 92, 255, .22); color: #c7b3ff; }
   .cover.video img { object-fit: cover; }
   .bar { height: 6px; background: rgba(255, 255, 255, .08); border-radius: 6px; margin-top: 9px; overflow: hidden; }
@@ -738,13 +763,19 @@
   <div id="tabConv" data-tab>
   <section class="panel">
     <form id="f" class="urlrow">
-      <input id="url" type="url" placeholder="Cole um link aqui…" autocomplete="off" required autofocus>
+      <input id="url" type="text" placeholder="Cole um link ou digite o nome da música…" autocomplete="off" required autofocus spellcheck="false">
       <button class="go">Converter</button>
     </form>
+    <div class="sr" id="sr" hidden>
+      <div class="sr-head"><span id="srTitle">Resultados</span><button type="button" class="chg" id="srClose">Fechar</button></div>
+      <div class="sr-list" id="srList"></div>
+    </div>
     <div class="opts">
       <div class="seg" id="fmtSeg" role="radiogroup" aria-label="Formato">
         <span class="pill"></span>
         <button type="button" data-v="mp3" class="on">MP3</button>
+        <button type="button" data-v="m4a" title="AAC: o formato do iPhone e do Apple Music">M4A</button>
+        <button type="button" data-v="flac" title="Sem perda de qualidade, com capa (menor que o WAV)">FLAC</button>
         <button type="button" data-v="wav">WAV 24-bit</button>
         <button type="button" data-v="video">Vídeo</button>
       </div>
@@ -777,8 +808,16 @@
       <a href="#" id="openDir" class="savepath" title="Abrir a pasta">…</a>
       <button type="button" class="chg" id="chgDir">Trocar pasta</button>
       <button type="button" class="chg reset" id="resetDir" hidden title="Voltar para a pasta downloads do app">Padrão</button>
+      <button type="button" class="chg" id="optBtn" aria-expanded="false">Opções</button>
     </div>
-    <p class="hint">Vai colando links (dá até <b>playlist e álbum</b> do Spotify, YouTube, SoundCloud e Bandcamp): cada um <b>já começa a converter</b> e cai direto na pasta acima. No fim, dá pra <b>Baixar tudo</b> (ou só os escolhidos) e mandar uma cópia pra outro lugar. Arquivos do computador também entram: é só arrastar para a janela.</p>
+    <div class="copts" id="copts" hidden>
+      <label class="copt"><input type="checkbox" data-o="playlist_folder"><span><b>Pasta para cada playlist</b><small>As músicas de uma playlist/álbum vão para uma pasta com o nome dela</small></span></label>
+      <label class="copt"><input type="checkbox" data-o="number"><span><b>Numerar na ordem da playlist</b><small>01 - …, 02 - … (fica na ordem no carro, no pendrive e no celular)</small></span></label>
+      <label class="copt"><input type="checkbox" data-o="lyrics"><span><b>Letra dentro da música</b><small>Aparece no celular e nos players (MP3, M4A e FLAC)</small></span></label>
+      <label class="copt"><input type="checkbox" data-o="skip_dupes"><span><b>Pular músicas repetidas</b><small>Não baixa de novo o que já está na lista no mesmo formato</small></span></label>
+      <label class="copt"><input type="checkbox" data-o="normalize"><span><b>Volume igual em todas</b><small>Deixa as músicas no mesmo volume (-11 LUFS), sem estourar</small></span></label>
+    </div>
+    <p class="hint">Não tem o link? <b>Digite o nome da música</b> e escolha. Vai colando links (dá até <b>playlist e álbum</b> do Spotify, YouTube, SoundCloud e Bandcamp): cada um <b>já começa a converter</b> e cai direto na pasta acima. No fim, dá pra <b>Baixar tudo</b> (ou só os escolhidos) e mandar uma cópia pra outro lugar. Arquivos do computador também entram: é só arrastar para a janela.</p>
   </section>
 
   <div class="toolbar" id="toolbar" hidden>
@@ -1080,7 +1119,7 @@ setupSeg('fmtSeg', 'format', () => {
   vSeg.classList.toggle('hide', !video);
   cSeg.classList.toggle('hide', !video);
   vnote.classList.toggle('show', video);
-  qSeg.classList.toggle('off', state.format === 'wav');
+  qSeg.classList.toggle('off', state.format === 'wav' || state.format === 'flac');
   if (video) { moveC(); moveV(); showNote(); }
 });
 setupSeg('qSeg', 'quality');
@@ -1109,7 +1148,15 @@ async function setFolder(body) {
   bar.classList.remove('flash'); bar.offsetWidth; bar.classList.add('flash');
   toast(s.is_default ? 'Voltou a salvar na pasta downloads do app' : 'Os próximos arquivos vão para ' + s.save_folder);
 }
-fetch('/api/settings').then(r => r.json()).then(showFolder).catch(() => {});
+fetch('/api/settings').then(r => r.json()).then(s => { showFolder(s); showOpts(s.opts); }).catch(() => {});
+const optBtn = document.getElementById('optBtn'), copts = document.getElementById('copts');
+function showOpts(o) { if (o) copts.querySelectorAll('input').forEach(i => { i.checked = !!o[i.dataset.o]; }); }
+optBtn.addEventListener('click', () => { copts.hidden = !copts.hidden; optBtn.setAttribute('aria-expanded', !copts.hidden); });
+copts.addEventListener('change', async e => {
+  const k = e.target.dataset.o; if (!k) return;
+  const r = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ opts: { [k]: e.target.checked } }) });
+  if (r.ok) showOpts((await r.json()).opts); else toast('Não deu pra salvar a opção.', true);
+});
 openDir.addEventListener('click', e => { e.preventDefault(); reveal(); });
 chgDir.addEventListener('click', async () => {
   if (APP_MODE && window.pywebview?.api?.choose_folder) {
@@ -1134,8 +1181,47 @@ urlInput.addEventListener('paste', e => {
 document.getElementById('f').addEventListener('submit', e => { e.preventDefault(); submit(urlInput.value); });
 
 function submit(text) {
-  text.split(/\s+/).filter(u => /^https?:\/\//.test(u)).forEach(start);
+  const links = text.split(/\s+/).filter(u => /^https?:\/\//.test(u));
+  if (!links.length && text.trim()) return searchSongs(text.trim());  // digitou um nome: busca
+  links.forEach(u => start(u));
   urlInput.value = '';
+  srBox.hidden = true;
+}
+
+// ---------- busca pelo nome (YouTube) ----------
+const srBox = document.getElementById('sr'), srList = document.getElementById('srList'), srTitle = document.getElementById('srTitle');
+document.getElementById('srClose').addEventListener('click', () => { srBox.hidden = true; urlInput.focus(); });
+const fmtDur = s => s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '';
+const fmtViews = n => !n ? '' : n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' bi de views' : n >= 1e6 ? Math.round(n / 1e6) + ' mi de views' : n >= 1e3 ? Math.round(n / 1e3) + ' mil views' : n + ' views';
+let srSeq = 0;
+async function searchSongs(q) {
+  const seq = ++srSeq;
+  srBox.hidden = false; srTitle.textContent = `Procurando “${q}”…`;
+  srList.innerHTML = '<div class="sr-load"><span class="spin"></span>Procurando no YouTube…</div>';
+  try {
+    const r = await fetch('/api/search?q=' + encodeURIComponent(q));
+    const d = await r.json();
+    if (seq !== srSeq) return;
+    if (!r.ok) throw new Error(d.error);
+    srTitle.textContent = d.results.length ? `Resultados para “${q}”: clique em Converter` : `Nada encontrado para “${q}”`;
+    srList.textContent = '';
+    if (!d.results.length) srList.innerHTML = '<div class="sr-empty">Tente com o nome do artista junto (ex.: “Anitta Envolver”).</div>';
+    d.results.forEach(it => {
+      const row = document.createElement('div'); row.className = 'sr-it';
+      const img = document.createElement('img'); img.src = it.thumb; img.alt = ''; img.loading = 'lazy';
+      const txt = document.createElement('div');
+      const t = document.createElement('div'); t.className = 't'; t.textContent = it.title;
+      const c = document.createElement('div'); c.className = 'c'; c.textContent = [it.channel, fmtDur(it.duration), fmtViews(it.views)].filter(Boolean).join(' · ');
+      txt.append(t, c);
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'go'; b.textContent = 'Converter';
+      b.addEventListener('click', () => { start(it.url); b.textContent = 'Na lista ✓'; b.disabled = true; urlInput.value = ''; });
+      row.append(img, txt, b); srList.append(row);
+    });
+  } catch (e) {
+    if (seq !== srSeq) return;
+    srTitle.textContent = 'A busca falhou';
+    srList.innerHTML = '<div class="sr-empty"></div>'; srList.firstChild.textContent = e.message || 'Confira a internet e tente de novo.';
+  }
 }
 
 // ---------- itens da lista ----------
@@ -1161,15 +1247,25 @@ const isSpotifyCollection = u => /spotify\.com\/(intl-[a-z-]+\/)?(playlist|album
 const isCollection = u => isSpotifyCollection(u) || /youtube\.com\/playlist\?|music\.youtube\.com\/browse\/MPREb|soundcloud\.com\/[^/?#]+\/sets\/|on\.soundcloud\.com\/|bandcamp\.com\/album\/|vimeo\.com\/(showcase|album)\/|mixcloud\.com\/[^/?#]+\/playlists\//i.test(u)
   || (/youtube\.com\/.*[?&]list=(?!RD|UL)/.test(u) && !/[?&]v=/.test(u));
 
+const forceNext = new Set();
 async function start(url, opts = {}) {
   const fmt = opts.format || outFormat();
   const li = createItem(url, fmt);
   if (isCollection(url)) setMeta(li, fmt, isSpotifyCollection(url) ? 'lendo a playlist do Spotify…' : 'lendo a playlist…');
   try {
     const r = await fetch('/api/download', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, quality: opts.quality || state.quality, format: fmt, res: state.res }) });
+      body: JSON.stringify({ url, quality: opts.quality || state.quality, format: fmt, res: state.res, force: opts.force || forceNext.has(url + fmt) }) });
     const job = await r.json();
     if (!r.ok) return render(li, { status: 'erro', error: job.error, title: url, format: fmt });
+    if (job.duplicate) {
+      // já baixou esse link nesse formato: não repete (colando de novo, baixa outra vez)
+      li.remove(); forceNext.add(url + fmt);
+      const old = items().find(x => x.dataset.id === job.duplicate.id);
+      if (old) { old.scrollIntoView({ block: 'center', behavior: 'smooth' }); old.classList.remove('flash'); old.offsetWidth; old.classList.add('flash'); }
+      toast(`Você já tem “${job.duplicate.title}”. Pulei. (Cole de novo para baixar outra vez.)`);
+      refreshBar();
+      return;
+    }
     if (job.jobs) {
       // playlist/álbum: o item provisório dá lugar a um item por música, na ordem da playlist
       li.remove();
@@ -1178,7 +1274,8 @@ async function start(url, opts = {}) {
         it.dataset.id = j.id;
         poll(it, j.id, fmt);
       });
-      toast(`${job.kind === 'álbum' ? 'Álbum' : 'Playlist'} “${job.playlist}”: ${job.jobs.length} música${job.jobs.length === 1 ? '' : 's'} na lista`);
+      toast(`${job.kind === 'álbum' ? 'Álbum' : 'Playlist'} “${job.playlist}”: ${job.jobs.length} música${job.jobs.length === 1 ? '' : 's'} na lista` +
+        (job.skipped ? ` (${job.skipped} repetida${job.skipped === 1 ? '' : 's'} pulada${job.skipped === 1 ? '' : 's'})` : ''));
       refreshBar();
       return;
     }
@@ -1407,7 +1504,7 @@ function render(li, job, restored = false) {
 }
 
 // ---------- editor de áudio ----------
-const AUDIO_EDIT = new Set(['mp3', 'wav']);
+const AUDIO_EDIT = new Set(['mp3', 'wav', 'flac', 'm4a']);
 const VIDEO_EDIT = new Set(['mp4', 'mov', 'mkv', 'webm', 'avi']);
 const canEdit = f => AUDIO_EDIT.has(f) || VIDEO_EDIT.has(f);
 const fmtTime = (t, dec = 1) => {
@@ -2028,7 +2125,7 @@ function studioOpen(job) {
 document.getElementById('sf').addEventListener('submit', e => { e.preventDefault(); studioStart(surl.value); });
 
 // ---------- DJ ----------
-const DJ_FMT = new Set(['mp3', 'wav']);
+const DJ_FMT = new Set(['mp3', 'wav', 'flac', 'm4a']);
 const LOOPS = [0.5, 1, 2, 4, 8, 16];
 const FX_LIST = [['echo', 'Eco', 'Eco no tempo da música (3/4 de batida). Desligou, o rastro continua'], ['rev', 'Reverb', 'Ambiente de salão'],
   ['fl', 'Flanger', 'Som de avião passando'], ['crush', 'Corte', 'Picota o som no ritmo (1/4 de batida)']];
