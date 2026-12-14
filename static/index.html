@@ -174,7 +174,12 @@
   .tag { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .06em; padding: 1px 7px; border-radius: 6px; margin-right: 6px;
     background: rgba(255, 61, 139, .18); color: #ff9cc3; }
   .tag.wav, .tag.flac { background: rgba(47, 224, 208, .16); color: #8ff5ea; }
-  .tag.m4a { background: rgba(255, 176, 32, .16); color: #ffd27a; }
+  .tag.m4a, .tag.m4r { background: rgba(255, 176, 32, .16); color: #ffd27a; }
+  .tag.gif { background: rgba(184, 255, 92, .14); color: #d4ff9a; }
+  .vcrop.fill { border-style: dashed; box-shadow: none; }
+  .ed-card .fxnote, .ed-card .ringnote, .ed-card .aspnote { color: #8f82a8; font-size: 12px; line-height: 1.4; margin: 8px 0 0; }
+  .ed-card .ering { margin-bottom: 2px; }
+  .ed-card .ring { margin-top: 10px; }
   .tag.mp4, .tag.mov, .tag.mkv, .tag.webm, .tag.avi { background: rgba(138, 92, 255, .22); color: #c7b3ff; }
   .cover.video img { object-fit: cover; }
   .bar { height: 6px; background: rgba(255, 255, 255, .08); border-radius: 6px; margin-top: 9px; overflow: hidden; }
@@ -1553,13 +1558,21 @@ function openEditor(job) {
         <label class="chk"><input type="checkbox" class="norm"><span></span>Normalizar (no máximo, sem estourar)</label>
         ${isVideo ? '<label class="chk"><input type="checkbox" class="mute"><span></span>Tirar o som</label>' : ''}</div>
       ${isVideo ? `<div class="ed-card"><h4>Imagem</h4>
-        <div class="seg easp"><span class="pill"></span><button type="button" data-v="orig" class="on">Original</button><button type="button" data-v="9:16">Vertical 9:16</button><button type="button" data-v="1:1">1:1</button></div>
-        <p>Vertical é o formato de Reels, TikTok e Shorts (corta as laterais).</p>
-        <button type="button" class="mini rot">↻ Girar 90°</button></div>` : ''}
+        <div class="seg easp"><span class="pill"></span><button type="button" data-v="orig" class="on">Original</button><button type="button" data-v="9:16">Vertical</button><button type="button" data-v="9:16b">Vertical c/ fundo</button><button type="button" data-v="1:1">1:1</button></div>
+        <p class="aspnote">Vertical é o formato de Reels, TikTok e Shorts.</p>
+        <button type="button" class="mini rot">↻ Girar 90°</button></div>` : `<div class="ed-card"><h4>Tom, velocidade e voz</h4>
+        <div class="rng" title="Em semitons (st): +1 é meio tom acima"><label>Tom</label><input type="range" class="pitch" min="-6" max="6" step="1" value="0"><output>0</output></div>
+        <div class="rng"><label>Velocidade</label><input type="range" class="tempo" min="0.75" max="1.25" step="0.01" value="1"><output>100%</output></div>
+        <label class="chk" title="Funciona melhor quando a voz está no meio do estéreo (a maioria das músicas)"><input type="checkbox" class="kara"><span></span>Tirar a voz (karaokê)</label>
+        <p class="fxnote">Velocidade sem mudar o tom, e tom sem mudar a velocidade. A velocidade e o karaokê dá pra ouvir agora; o tom, ao salvar.</p></div>
+      <div class="ed-card"><h4>Toque de celular</h4>
+        <div class="seg ering"><span class="pill"></span><button type="button" data-v="iphone" class="on">iPhone</button><button type="button" data-v="android">Android</button></div>
+        <p class="ringnote">Usa o trecho marcado (até 40 s). Sem trecho: 30 s a partir de onde a agulha está.</p>
+        <button type="button" class="mini ring">📱 Fazer toque</button></div>`}
     </div>
     <div class="ed-foot"><span class="foot-note">O original não muda: a edição vira um arquivo novo, na mesma pasta.</span>
       <button class="ghost cancel">Fechar</button>
-      ${isVideo ? '<button class="ghost soft aonly" title="Salva o som do trecho em MP3, para editar no editor de áudio">Salvar só o áudio (MP3)</button>' : ''}
+      ${isVideo ? '<button class="ghost soft gif" title="GIF do trecho marcado (até 20 s), com o giro e o recorte escolhidos">Salvar GIF</button><button class="ghost soft aonly" title="Salva o som do trecho em MP3, para editar no editor de áudio">Salvar só o áudio (MP3)</button>' : ''}
       <button class="dlall save">${isVideo ? 'Salvar vídeo editado' : 'Salvar cópia editada'}</button></div>`;
   document.getElementById('edHost').replaceChildren(back);
   back.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1599,7 +1612,7 @@ function openEditor(job) {
     seg.querySelector('.on').classList.remove('on'); b.classList.add('on');
     ed.mode = b.dataset.v; movePill(); syncSel(); draw();
   }));
-  requestAnimationFrame(movePill);
+  requestAnimationFrame(movePill); document.fonts.ready.then(movePill); setTimeout(movePill, 400);
 
   if (isVideo) {
     const aseg = q('.easp'), apill = aseg.querySelector('.pill');
@@ -1607,8 +1620,10 @@ function openEditor(job) {
     aseg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
       aseg.querySelector('.on').classList.remove('on'); b.classList.add('on');
       ed.aspect = b.dataset.v; moveA(); applyLook();
+      q('.aspnote').textContent = { 'orig': 'Vertical é o formato de Reels, TikTok e Shorts.', '9:16': 'Vertical: corta as laterais e fica só o meio.',
+        '9:16b': 'Vertical com fundo: o vídeo inteiro no meio e ele mesmo desfocado atrás (nada é cortado).', '1:1': 'Quadrado, para o feed.' }[ed.aspect];
     }));
-    requestAnimationFrame(moveA);
+    requestAnimationFrame(moveA); document.fonts.ready.then(moveA); setTimeout(moveA, 400);
     addEventListener('resize', moveA);
     q('.rot').addEventListener('click', () => {
       ed.rotate = (ed.rotate + 90) % 360;
@@ -1691,11 +1706,26 @@ function openEditor(job) {
   q('.s1').addEventListener('change', onTimeInput);
 
   const sliders = [['.fi', v => v + ' s'], ['.fo', v => v + ' s'], ['.gain', v => (v > 0 ? '+' : '') + v + ' dB']];
+  if (!isVideo) sliders.push(['.pitch', v => v ? (v > 0 ? '+' : '') + v + ' st' : '0'],
+                             ['.tempo', v => Math.round(v * 100) + '%']);
   sliders.forEach(([cls, show]) => {
     const inp = q(cls);
     inp.addEventListener('input', () => { inp.nextElementSibling.textContent = show(+inp.value); draw(); });
   });
   q('.norm').addEventListener('change', () => { q('.vol').classList.toggle('off', q('.norm').checked); draw(); });
+  if (!isVideo) {
+    // velocidade: o navegador já toca mais rápido/devagar sem mudar o tom
+    audio.preservesPitch = true;
+    q('.tempo').addEventListener('input', () => { audio.playbackRate = +q('.tempo').value; });
+    q('.tempo').addEventListener('dblclick', () => { q('.tempo').value = 1; q('.tempo').dispatchEvent(new Event('input')); });
+    q('.pitch').addEventListener('dblclick', () => { q('.pitch').value = 0; q('.pitch').dispatchEvent(new Event('input')); });
+    q('.kara').addEventListener('change', setKaraoke);
+    const rseg = q('.ering'), rpill = rseg.querySelector('.pill');
+    const moveR = () => { const b = rseg.querySelector('.on'); rpill.style.width = b.offsetWidth + 'px'; rpill.style.transform = `translateX(${b.offsetLeft}px)`; };
+    rseg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { rseg.querySelector('.on').classList.remove('on'); b.classList.add('on'); moveR(); }));
+    requestAnimationFrame(moveR); document.fonts.ready.then(moveR); setTimeout(moveR, 400);
+    q('.ring').addEventListener('click', saveRingtone);
+  } else q('.gif').addEventListener('click', saveGif);
 
   audio.addEventListener('play', () => { q('.play').textContent = '⏸'; loop(); });
   audio.addEventListener('pause', () => { q('.play').textContent = '▶'; draw(); });
@@ -1781,11 +1811,34 @@ function syncSel() {
 function ensureCtx() {
   if (ed.ctx) return;
   try {
-    ed.ctx = new AudioContext();
-    const src = ed.ctx.createMediaElementSource(ed.audio);
-    ed.gainNode = ed.ctx.createGain();
-    src.connect(ed.gainNode).connect(ed.ctx.destination);
+    const ctx = ed.ctx = new AudioContext();
+    const src = ctx.createMediaElementSource(ed.audio);
+    ed.gainNode = ctx.createGain();
+    ed.gainNode.connect(ctx.destination);
+    ed.dry = ctx.createGain(); src.connect(ed.dry).connect(ed.gainNode);
+    if (ed.kind === 'audio') {
+      // prévia do karaokê: esquerda - direita (some o que está no meio, como a voz) + o grave de volta
+      const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2);
+      src.connect(split);
+      const side = (a, b) => {
+        const sum = ctx.createGain(), inv = ctx.createGain(), hp = ctx.createBiquadFilter();
+        inv.gain.value = -1; hp.type = 'highpass'; hp.frequency.value = 170;
+        split.connect(sum, a); split.connect(inv, b); inv.connect(sum); sum.connect(hp);
+        return hp;
+      };
+      side(0, 1).connect(merge, 0, 0); side(1, 0).connect(merge, 0, 1);
+      const lo = ctx.createBiquadFilter(); lo.type = 'lowpass'; lo.frequency.value = 170;
+      src.connect(lo);
+      ed.wet = ctx.createGain(); merge.connect(ed.wet); lo.connect(ed.wet);
+      ed.wet.connect(ed.gainNode);
+      setKaraoke();
+    }
   } catch { ed.ctx = null; ed.gainNode = null; }
+}
+function setKaraoke() {
+  if (!ed.wet) return;
+  const on = !!ed.q('.kara')?.checked;
+  ed.wet.gain.value = on ? 1 : 0; ed.dry.gain.value = on ? 0 : 1;
 }
 function startAudio() {
   ensureCtx();
@@ -1898,9 +1951,10 @@ async function saveEdit() {
     start: sel ? sel[0] : 0, end: sel ? sel[1] : ed.dur, mode: sel ? ed.mode : 'keep',
     fade_in: +q('.fi').value, fade_out: +q('.fo').value,
     gain: q('.norm').checked ? 0 : +q('.gain').value, normalize: q('.norm').checked,
+    pitch: +q('.pitch').value, tempo: +q('.tempo').value, karaoke: q('.kara').checked,
   };
-  if (!sel && !body.fade_in && !body.fade_out && !body.gain && !body.normalize)
-    return toast('Nada mudou ainda: marque um trecho ou mexa no fade e no volume.', true);
+  if (!sel && !body.fade_in && !body.fade_out && !body.gain && !body.normalize && !body.pitch && body.tempo === 1 && !body.karaoke)
+    return toast('Nada mudou ainda: marque um trecho ou mexa no fade, no volume, no tom ou na velocidade.', true);
   const btn = q('.save');
   btn.classList.add('busy'); btn.textContent = 'Salvando…';
   try {
@@ -1916,6 +1970,35 @@ async function saveEdit() {
     toast(e.message || 'Não deu para salvar.', true);
   }
   btn.classList.remove('busy'); btn.textContent = 'Salvar cópia editada';
+}
+
+async function postNew(url, body, btn, busyText) {
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = busyText;
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await r.json();
+    if (!r.ok) throw new Error(res.error);
+    const li = createItem(res.title, res.format);
+    li.dataset.id = res.id;
+    render(li, res);
+    toast('Salvo: ' + res.file);
+    showSaved(res);
+  } catch (e) { toast(e.message || 'Não deu para salvar.', true); }
+  btn.disabled = false; btn.textContent = old;
+}
+function saveRingtone() {
+  const { q, sel, job } = ed;
+  const start = sel ? sel[0] : ed.audio.currentTime;
+  const end = sel ? Math.min(sel[1], sel[0] + 40) : Math.min(ed.dur, start + 30);
+  if (sel && sel[1] - sel[0] > 40) toast('Toque pode ter até 40 s: usei os 40 primeiros do trecho.');
+  postNew('/api/ringtone/' + job.id, { start, end, target: q('.ering .on').dataset.v }, q('.ring'), 'Fazendo…');
+}
+function saveGif() {
+  const { q, sel, job } = ed;
+  const start = sel ? sel[0] : ed.audio.currentTime, end = sel ? sel[1] : Math.min(ed.dur, start + 5);
+  if (end - start > 20) return toast('O GIF pode ter até 20 s: marque um trecho menor.', true);
+  postNew('/api/gif/' + job.id, { start, end, rotate: ed.rotate, aspect: ed.aspect === '9:16b' ? '9:16' : ed.aspect }, q('.gif'), 'Fazendo o GIF…');
 }
 
 // o editor continua aberto (dá pra salvar outras versões); o rodapé mostra o que foi salvo
@@ -1943,8 +2026,9 @@ function applyLook() {
   const k = Math.min(W / vw, H / vh), dw = vw * k, dh = vh * k;
   const crop = ed.q('.vcrop');
   crop.hidden = ed.aspect === 'orig';
+  crop.classList.toggle('fill', ed.aspect === '9:16b');
   if (!crop.hidden) {
-    const ar = ed.aspect === '9:16' ? 9 / 16 : 1;
+    const ar = ed.aspect.startsWith('9:16') ? 9 / 16 : 1;
     const cw = Math.min(dw, dh * ar), ch = Math.min(dh, dw / ar);
     Object.assign(crop.style, { width: cw + 'px', height: ch + 'px', left: (W - cw) / 2 + 'px', top: (H - ch) / 2 + 'px' });
   }

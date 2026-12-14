@@ -997,6 +997,48 @@ def edit_filter(dur: float, start: float, end: float, mode: str, fade_in: float,
     return graph, new
 
 
+_has_rubberband: list = []
+
+
+def has_rubberband() -> bool:
+    """O ffmpeg tem o rubberband (muda tom/velocidade com mais qualidade)?"""
+    if not _has_rubberband:
+        out = run_ffmpeg(["-hide_banner", "-filters"], capture_output=True, text=True, errors="ignore").stdout
+        _has_rubberband.append(" rubberband " in out)
+    return _has_rubberband[0]
+
+
+def audio_specs(path: Path) -> tuple[int, int]:
+    """Taxa de amostragem e número de canais do primeiro áudio."""
+    a = probe(path)["audio"]
+    sr = re.search(r"(\d+) Hz", a)
+    ch = 1 if re.search(r"\bmono\b", a) else 2
+    return (int(sr[1]) if sr else 44100), ch
+
+
+def fx_chain(graph: str, path: Path, pitch: float = 0, tempo: float = 1, karaoke: bool = False) -> str:
+    """Acrescenta ao filtro: tirar a voz (karaokê), mudar o tom (semitons) e a velocidade sem virar esquilo."""
+    if karaoke:
+        # a voz costuma estar no meio do estéreo: cancela o meio (L-R) e devolve o grave, que também fica no meio
+        graph += ("[kin];[kin]asplit=2[kl][kh];[kl]lowpass=f=170,lowpass=f=170[klo];"
+                  "[kh]highpass=f=170,highpass=f=170,pan=stereo|c0=c0-c1|c1=c1-c0[khi];[klo][khi]amix=inputs=2:normalize=0")
+    if pitch or abs(tempo - 1) > 0.001:
+        k = 2 ** (pitch / 12)
+        if has_rubberband():
+            graph += f",rubberband=pitch={k:.6f}:tempo={tempo:.4f}:formant=preserved:pitchq=quality"
+        else:
+            sr, _ = audio_specs(path)
+            if pitch:
+                graph += f",asetrate={sr * k:.0f},aresample={sr}"
+            t = tempo / k if pitch else tempo  # o asetrate também mudou a velocidade: compensa
+            while t > 2:
+                graph += ",atempo=2"; t /= 2
+            while t < 0.5:
+                graph += ",atempo=0.5"; t /= 0.5
+            graph += f",atempo={t:.5f}"
+    return graph
+
+
 @app.post("/api/edit/<job_id>")
 def edit_audio(job_id):
     """Salva uma cópia editada (corte, fades, volume) ao lado do original. O original não muda."""
@@ -1013,8 +1055,14 @@ def edit_audio(job_id):
         graph, _ = edit_filter(dur, float(data.get("start") or 0), float(data.get("end") or dur),
                                data.get("mode", "keep"), float(data.get("fade_in") or 0), float(data.get("fade_out") or 0))
         gain = max(-24.0, min(24.0, float(data.get("gain") or 0)))
+        pitch = max(-12.0, min(12.0, float(data.get("pitch") or 0)))
+        tempo = max(0.5, min(2.0, float(data.get("tempo") or 1)))
     except ValueError as e:
         return jsonify(error=str(e) if "música" in str(e) else "Valores de edição inválidos."), 400
+    karaoke = bool(data.get("karaoke"))
+    if karaoke and audio_specs(src)[1] < 2:
+        return jsonify(error="Para tirar a voz a música precisa ser estéreo (esta é mono)."), 400
+    graph = fx_chain(graph, src, pitch, tempo, karaoke)
 
     if data.get("normalize"):
         # 1ª passada: mede o pico do resultado; 2ª: sobe/desce o volume para o pico ficar em -0,3 dB
@@ -1027,7 +1075,8 @@ def edit_audio(job_id):
     graph += "[out]"
 
     folder = src.parent
-    out = folder / unique_name(f"{src.stem} (editado){src.suffix}", set(), folder)
+    what = "sem voz" if karaoke else "editado"
+    out = folder / unique_name(f"{src.stem} ({what}){src.suffix}", set(), folder)
     tmp = folder / f".{out.stem}.editando{out.suffix}"
     args = ["-y", "-v", "error", "-i", str(src), "-filter_complex", graph, "-map", "[out]"]
     if fmt == "mp3":
@@ -1049,8 +1098,51 @@ def edit_audio(job_id):
 
     new_id = uuid.uuid4().hex[:10]
     new = {**job, "id": new_id, "file": out.name, "path": str(out), "size": out.stat().st_size,
-           "title": f"{job.get('title') or src.stem} (editado)", "created": time.time(),
+           "title": f"{job.get('title') or src.stem} ({what})", "created": time.time(),
            "downloaded": False, "edited_from": job_id}
+    with lock:
+        jobs[new_id] = new
+    save_jobs()
+    return jsonify(new)
+
+
+@app.post("/api/ringtone/<job_id>")
+def ringtone(job_id):
+    """Toque de celular: trecho de até 40 s com entrada/saída suaves. iPhone = .m4r (AAC), Android = .mp3."""
+    job = editable_job(job_id)
+    if not job:
+        return jsonify(error="Arquivo não disponível"), 404
+    data = request.get_json(force=True)
+    src = job_path(job)
+    dur = media_duration(src)
+    try:
+        start = max(0.0, min(float(data.get("start") or 0), dur))
+        end = float(data.get("end") or 0) or min(dur, start + 30)
+    except ValueError:
+        return jsonify(error="Trecho inválido."), 400
+    end = max(start + 1, min(end, dur, start + 40))
+    length = end - start
+    iphone = data.get("target") != "android"
+    fi, fo = min(0.4, length / 4), min(1.5, length / 3)
+    af = f"afade=t=in:st=0:d={fi:.2f},afade=t=out:st={length - fo:.3f}:d={fo:.2f}"
+    folder = src.parent
+    ext = ".m4r" if iphone else ".mp3"
+    out = folder / unique_name(f"{src.stem} (toque){ext}", set(), folder)
+    tmp = folder / f".{out.stem}.editando{'.m4a' if iphone else ext}"
+    args = ["-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{length:.3f}", "-i", str(src), "-map", "0:a:0", "-af", af]
+    args += (["-c:a", "aac", "-b:a", "256k", "-f", "ipod"] if iphone else ["-c:a", "libmp3lame", "-b:a", "256k", "-id3v2_version", "3"])
+    args += ["-metadata", f"title={(job.get('title') or src.stem)[:80]} (toque)", str(tmp)]
+    r = run_ffmpeg(args, capture_output=True, text=True, errors="ignore")
+    if r.returncode != 0 or not tmp.exists():
+        tmp.unlink(missing_ok=True)
+        return jsonify(error="Não deu para fazer o toque. " + (r.stderr.strip().splitlines() or [""])[-1][:200]), 500
+    tmp.replace(out)
+    new_id = uuid.uuid4().hex[:10]
+    new = {**job, "id": new_id, "file": out.name, "path": str(out), "size": out.stat().st_size,
+           "title": f"{job.get('title') or src.stem} (toque)", "format": "m4r" if iphone else "mp3",
+           "created": time.time(), "downloaded": False, "edited_from": job_id}
+    for k in ("cues", "bpm", "beat", "key", "camelot", "energy", "duration"):
+        new.pop(k, None)
     with lock:
         jobs[new_id] = new
     save_jobs()
@@ -1072,7 +1164,11 @@ VIDEO_CODECS = {
              "-c:a", "libopus", "-b:a", "160k"],
     "avi": ["-c:v", "mpeg4", "-q:v", "2", "-c:a", "libmp3lame", "-b:a", "192k"],
 }
-ASPECTS = {"9:16": "crop='min(iw,ih*9/16)':'min(ih,iw*16/9)'", "1:1": "crop='min(iw,ih)':'min(iw,ih)'"}
+ASPECTS = {"9:16": "crop='min(iw,ih*9/16)':'min(ih,iw*16/9)'", "1:1": "crop='min(iw,ih)':'min(iw,ih)'",
+           # vídeo inteiro no meio, com ele mesmo desfocado preenchendo o fundo (nada é cortado)
+           "9:16b": ("[vb];[vb]split=2[vb1][vb2];[vb1]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
+                     "boxblur=24:2,eq=brightness=-0.08[vbg];[vb2]scale=1080:1920:force_original_aspect_ratio=decrease[vfg];"
+                     "[vbg][vfg]overlay=(W-w)/2:(H-h)/2")}
 ROTATIONS = {90: "transpose=1", 180: "transpose=1,transpose=1", 270: "transpose=2"}
 
 
@@ -1256,7 +1352,8 @@ def edit_video(job_id):
             if rotate in ROTATIONS:
                 vchain += "," + ROTATIONS[rotate]
             if aspect in ASPECTS:
-                vchain += "," + ASPECTS[aspect]
+                f = ASPECTS[aspect]
+                vchain += f if f.startswith("[") else "," + f
             vchain += ",scale=trunc(iw/2)*2:trunc(ih/2)*2"
             if fade_in:
                 vchain += f",fade=t=in:st=0:d={fade_in:.3f}"
@@ -1299,6 +1396,53 @@ def edit_video(job_id):
     with lock:
         jobs[new_id] = new
     threading.Thread(target=_render, args=(new_id, args, out, tmp, length), daemon=True).start()
+    return jsonify(new)
+
+
+@app.post("/api/gif/<job_id>")
+def make_gif(job_id):
+    """GIF do trecho marcado (até 20 s), com paleta própria para ficar bonito e leve."""
+    job = editable_job(job_id)
+    if not job or job.get("format") not in VIDEO_FORMATS:
+        return jsonify(error="O GIF sai de um vídeo."), 400
+    data = request.get_json(force=True)
+    src = job_path(job)
+    dur = media_duration(src)
+    try:
+        start = max(0.0, min(float(data.get("start") or 0), dur))
+        end = float(data.get("end") or 0) or min(dur, start + 5)
+        width = int(data.get("width") or 480)
+        fps = int(data.get("fps") or 12)
+        rotate = int(data.get("rotate") or 0) % 360
+    except ValueError:
+        return jsonify(error="Trecho inválido."), 400
+    if end - start > 20.05:
+        return jsonify(error="O GIF pode ter no máximo 20 segundos: marque um trecho menor."), 400
+    end = max(start + 0.3, min(end, dur))
+    width, fps = max(160, min(width, 720)), max(5, min(fps, 24))
+    aspect = data.get("aspect") if data.get("aspect") in ("9:16", "1:1") else "orig"
+    chain = f"fps={fps}"
+    if rotate in ROTATIONS:
+        chain += "," + ROTATIONS[rotate]
+    if aspect in ASPECTS:
+        chain += "," + ASPECTS[aspect]
+    chain += f",scale={width}:-2:flags=lanczos,split[g1][g2];[g1]palettegen=max_colors=192:stats_mode=diff[pal];[g2][pal]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
+    folder = src.parent
+    out = folder / unique_name(f"{src.stem} (gif).gif", set(), folder)
+    tmp = folder / f".{out.stem}.editando.gif"
+    r = run_ffmpeg(["-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(src),
+                    "-filter_complex", f"[0:v:0]{chain}", "-loop", "0", str(tmp)], capture_output=True, text=True, errors="ignore")
+    if r.returncode != 0 or not tmp.exists():
+        tmp.unlink(missing_ok=True)
+        return jsonify(error="Não deu para fazer o GIF. " + (r.stderr.strip().splitlines() or [""])[-1][:200]), 500
+    tmp.replace(out)
+    new_id = uuid.uuid4().hex[:10]
+    new = {**job, "id": new_id, "file": out.name, "path": str(out), "size": out.stat().st_size,
+           "title": f"{job.get('title') or src.stem} (GIF)", "format": "gif",
+           "created": time.time(), "downloaded": False, "edited_from": job_id}
+    with lock:
+        jobs[new_id] = new
+    save_jobs()
     return jsonify(new)
 
 
