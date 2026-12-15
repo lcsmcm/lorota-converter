@@ -237,6 +237,11 @@
 
     // novidades e problema
     'O que chegou nesta versão do Lorota:': ['New in this version of Lorota:', 'Lo nuevo en esta versión de Lorota:'], 'Bora!': ["Let's go!", '¡Vamos!'],
+    '🛒 Links do Beatport.': ['🛒 Beatport links.', '🛒 Enlaces de Beatport.'],
+    'Cole o link da música e escolha a versão certa na busca.': ['Paste the track link and pick the right version from the search.', 'Pega el enlace de la canción y elige la versión correcta en la búsqueda.'],
+    'O link do Beatport não diz o artista. Se não achou a certa, digite artista e música.': ['The Beatport link does not say the artist. If the right one is missing, type artist and track.', 'El enlace de Beatport no dice el artista. Si no aparece la correcta, escribe artista y canción.'],
+    'Do Beatport funcionam links de música e de lançamento. Em charts e playlists, cole o link de cada música.': ['Beatport track and release links work. For charts and playlists, paste the link of each track.', 'De Beatport funcionan enlaces de canción y de lanzamiento. En charts y playlists, pega el enlace de cada canción.'],
+    'Links do Beatport funcionam na aba Converter: cole lá e escolha a música.': ['Beatport links work in the Convert tab: paste it there and pick the track.', 'Los enlaces de Beatport funcionan en la pestaña Convertir: pégalo allí y elige la canción.'],
     '🎧 DJ: Preparar set.': ['🎧 DJ: Set prep.', '🎧 DJ: Preparar set.'],
     'Monte sets em ordem, veja tom (Camelot), BPM e energia, marque cues e mande pro pendrive numerado, com rekordbox.xml e etiquetas do Serato.': ['Build ordered sets, see key (Camelot), BPM and energy, mark cues and send them to a USB drive numbered, with rekordbox.xml and Serato tags.', 'Arma sets en orden, mira tono (Camelot), BPM y energía, marca cues y mándalos al pendrive numerados, con rekordbox.xml y etiquetas de Serato.'],
     '🎚️ Efeitos nos decks.': ['🎚️ Deck effects.', '🎚️ Efectos en los decks.'], 'Eco no tempo, reverb, flanger e corte no Testar mix.': ['Beat-synced echo, reverb, flanger and gate in Test mix.', 'Eco al tempo, reverb, flanger y corte en Probar mezcla.'],

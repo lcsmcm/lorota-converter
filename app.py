@@ -37,7 +37,7 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
 
-APP_VERSION = "2.0.1"
+APP_VERSION = "2.0.2"
 REPO = "lcsmcm/lorota-converter"
 FROZEN = getattr(sys, "frozen", False)  # rodando como .exe/.app (PyInstaller)
 IS_WIN = sys.platform == "win32"
@@ -222,6 +222,9 @@ def _fetch(url: str) -> bytes:
 
 
 SPOTIFY_COLLECTION = re.compile(r"https?://open\.spotify\.com/(?:intl-[a-z-]+/)?(playlist|album)/([A-Za-z0-9]+)")
+
+
+BEATPORT_ANY = re.compile(r"https?://(?:[\w-]+\.)?beatport\.com(?:/|$)", re.I)
 
 
 def resolve_spotify_link(url: str) -> str:
@@ -876,6 +879,9 @@ def start_download():
         res = "1080"
     if not url.startswith(("http://", "https://")):
         return jsonify(error="Cole um link válido (http/https)."), 400
+
+    if BEATPORT_ANY.match(url):  # de lá só viria a prévia; a aba Converter busca a música pelo nome
+        return jsonify(error="Links do Beatport funcionam na aba Converter: cole lá e escolha a música."), 400
 
     # Playlist/álbum do Spotify: vira um item por música
     url = resolve_spotify_link(url)

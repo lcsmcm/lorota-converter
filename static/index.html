@@ -873,6 +873,7 @@
     <div class="hd-top"><h3>Novidades da v<span id="newsVer"></span></h3><button type="button" class="x" data-close title="Fechar">×</button></div>
     <p>O que chegou nesta versão do Lorota:</p>
     <ul class="news">
+      <li><b>🛒 Links do Beatport.</b> Cole o link da música e escolha a versão certa na busca.</li>
       <li><b>🎧 DJ: Preparar set.</b> Monte sets em ordem, veja tom (Camelot), BPM e energia, marque cues e mande pro pendrive numerado, com rekordbox.xml e etiquetas do Serato.</li>
       <li><b>🎚️ Efeitos nos decks.</b> Eco no tempo, reverb, flanger e corte no Testar mix.</li>
       <li><b>🔎 Busca pelo nome.</b> Não tem o link? Digite o nome da música e escolha.</li>
@@ -1345,9 +1346,30 @@ document.getElementById('f').addEventListener('submit', e => { e.preventDefault(
 function submit(text) {
   const links = text.split(/\s+/).filter(u => /^https?:\/\//.test(u));
   if (!links.length && text.trim()) return searchSongs(text.trim());  // digitou um nome: busca
-  links.forEach(u => start(u));
+  const bp = links.filter(u => BEATPORT.test(u));
+  links.filter(u => !BEATPORT.test(u)).forEach(u => start(u));
   urlInput.value = '';
   srBox.hidden = true;
+  if (bp.length) openBeatport(bp);
+}
+
+// ---------- Beatport ----------
+// As páginas do Beatport não abrem para programas. O nome da música vem no próprio link
+// (/track/nome-da-musica/123), então o Lorota busca por ele e a pessoa escolhe a versão certa.
+const BEATPORT = /^https?:\/\/([\w-]+\.)?beatport\.com(\/|$)/i;
+function beatportName(u) {
+  const m = u.match(/beatport\.com\/(?:[a-z]{2}\/)?(?:track|release)\/([^/?#]+)\/\d+/i);
+  if (!m) return '';
+  let s = m[1]; try { s = decodeURIComponent(s); } catch { /* usa como veio */ }
+  return s.replace(/[-_]+/g, ' ').trim();
+}
+function openBeatport(links) {
+  const named = links.filter(beatportName);
+  if (!named.length) return toast('Do Beatport funcionam links de música e de lançamento. Em charts e playlists, cole o link de cada música.');
+  urlInput.value = named.slice(1).join(' ');  // um por vez: os outros esperam na caixa
+  searchSongs(beatportName(named[0]), named.length > 1
+    ? `${named.length > 2 ? "Faltam" : "Falta"} ${named.length - 1} do Beatport: escolha esta e clique em Converter lá em cima para a próxima.`
+    : 'O link do Beatport não diz o artista. Se não achou a certa, digite artista e música.');
 }
 
 // ---------- busca pelo nome (YouTube) ----------
@@ -1356,7 +1378,7 @@ document.getElementById('srClose').addEventListener('click', () => { srBox.hidde
 const fmtDur = s => s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '';
 const fmtViews = n => !n ? '' : n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' bi de views' : n >= 1e6 ? Math.round(n / 1e6) + ' mi de views' : n >= 1e3 ? Math.round(n / 1e3) + ' mil views' : n + ' views';
 let srSeq = 0;
-async function searchSongs(q) {
+async function searchSongs(q, note = '') {
   const seq = ++srSeq;
   srBox.hidden = false; srTitle.textContent = `Procurando “${q}”…`;
   srList.innerHTML = '<div class="sr-load"><span class="spin"></span>Procurando no YouTube…</div>';
@@ -1367,6 +1389,7 @@ async function searchSongs(q) {
     if (!r.ok) throw new Error(d.error);
     srTitle.textContent = d.results.length ? `Resultados para “${q}”: clique em Converter` : `Nada encontrado para “${q}”`;
     srList.textContent = '';
+    if (note) { const n = document.createElement('div'); n.className = 'sr-empty'; n.textContent = note; srList.append(n); }
     if (!d.results.length) srList.innerHTML = '<div class="sr-empty">Tente com o nome do artista junto (ex.: “Anitta Envolver”).</div>';
     d.results.forEach(it => {
       const row = document.createElement('div'); row.className = 'sr-it';
@@ -1376,7 +1399,7 @@ async function searchSongs(q) {
       const c = document.createElement('div'); c.className = 'c'; c.textContent = [it.channel, fmtDur(it.duration), fmtViews(it.views)].filter(Boolean).join(' · ');
       txt.append(t, c);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'go'; b.textContent = 'Converter';
-      b.addEventListener('click', () => { start(it.url); b.textContent = 'Na lista ✓'; b.disabled = true; urlInput.value = ''; });
+      b.addEventListener('click', () => { start(it.url); b.textContent = 'Na lista ✓'; b.disabled = true; if (!note) urlInput.value = ''; });
       row.append(img, txt, b); srList.append(row);
     });
   } catch (e) {
