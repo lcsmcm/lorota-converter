@@ -1,6 +1,7 @@
 """Lorota Converter — extrator de MP3/WAV pessoal, roda em http://127.0.0.1:5000"""
 import html
 import json
+import math
 import re
 import shutil
 import socket
@@ -37,7 +38,7 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
 
-APP_VERSION = "2.0.2"
+APP_VERSION = "2.0.3"
 REPO = "lcsmcm/lorota-converter"
 FROZEN = getattr(sys, "frozen", False)  # rodando como .exe/.app (PyInstaller)
 IS_WIN = sys.platform == "win32"
@@ -349,9 +350,15 @@ def retag_mp3(path: Path, sp: dict):
     cover.unlink(missing_ok=True)
 
 
+def is_block(msg: str) -> bool:
+    """O site barrou por excesso de pedidos (passa sozinho depois de um tempo)."""
+    low = msg.lower()
+    return any(k in low for k in ("not a bot", "http error 429", "too many requests"))
+
+
 def friendly_error(msg: str) -> str:
     low = msg.lower()
-    if "not a bot" in low or "429" in low or "too many requests" in low:
+    if is_block(msg):
         return "O YouTube pediu uma pausa (muitos pedidos seguidos). Espere um pouco e clique em Tentar de novo."
     if "private video" in low:
         return "Esse vídeo é privado."
@@ -362,28 +369,76 @@ def friendly_error(msg: str) -> str:
     return msg
 
 
+# Quando um site barra, insistir só aumenta o bloqueio. A pausa vale para todos os itens daquele
+# site, cresce a cada nova recusa e, na volta, vai um item por vez até um dar certo.
+PAUSES = (60, 180, 300)  # segundos
+_pauses: dict[str, dict] = {}
+_pause_lock = threading.Lock()
+
+
+def pause_of(url: str) -> dict:
+    site = source_of(url)
+    if site == "Spotify":  # o áudio é procurado no YouTube
+        site = "YouTube"
+    with _pause_lock:
+        return _pauses.setdefault(site, {"until": 0.0, "strikes": 0, "probe": threading.Lock(),
+                                         "name": "YouTube" if site == "YouTube" else "O site"})
+
+
+def wait_pause(job_id: str, p: dict) -> bool:
+    """Espera a pausa do site acabar, com contagem na lista. False se o item foi removido."""
+    while (left := p["until"] - time.time()) > 0:
+        if job_id not in jobs:
+            return False
+        txt = f"{math.ceil(left / 60)} min" if left > 60 else f"{math.ceil(left)}s"
+        update(job_id, status=f"{p['name']} pediu pausa, tentando de novo em {txt}", error=None, progress=0)
+        time.sleep(min(1, left))
+    return job_id in jobs
+
+
 def run_job(*args):
-    job_id = args[0]
-    with slots:  # espera vaga (no máximo MAX_PARALLEL ao mesmo tempo)
-        for attempt in range(3):
-            with _start_lock:  # espaça o início dos downloads
-                wait = _last_start[0] + START_GAP - time.time()
-                if wait > 0:
-                    time.sleep(wait)
-                _last_start[0] = time.time()
-            if job_id not in jobs:
-                return
-            _run_job(*args)
-            err = (jobs.get(job_id) or {}).get("error", "")
-            if jobs.get(job_id, {}).get("status") != "erro" or "pediu uma pausa" not in err or attempt == 2:
-                return
-            # YouTube barrou por excesso de pedidos: espera e tenta de novo sozinho
-            update(job_id, status=f"YouTube pediu pausa, tentando de novo em {10 * (attempt + 1)}s",
-                   error=None, progress=0)
-            time.sleep(10 * (attempt + 1))
+    job_id, url = args[:2]
+    p = pause_of(url)
+    tries = 0
+    while wait_pause(job_id, p):
+        probing = p["strikes"] > 0
+        if probing:
+            update(job_id, status="na fila")
+            p["probe"].acquire()
+        try:
+            with slots:  # espera vaga (no máximo MAX_PARALLEL ao mesmo tempo)
+                if p["until"] > time.time():  # outro item foi barrado enquanto este esperava
+                    continue
+                with _start_lock:  # espaça o início dos downloads
+                    wait = _last_start[0] + START_GAP - time.time()
+                    if wait > 0:
+                        time.sleep(wait)
+                    _last_start[0] = time.time()
+                if job_id not in jobs:
+                    return
+                began = time.time()
+                blocked = _run_job(*args)
+        finally:
+            if probing:
+                p["probe"].release()
+        if not blocked:
+            if (jobs.get(job_id) or {}).get("status") == "pronto":
+                with _pause_lock:
+                    p["strikes"] = 0
+            return
+        with _pause_lock:
+            if began >= p["until"]:  # recusas de itens que já estavam rodando juntos contam como uma
+                p["until"] = time.time() + PAUSES[min(p["strikes"], len(PAUSES) - 1)]
+                p["strikes"] += 1
+        tries += 1
+        if tries > len(PAUSES):
+            update(job_id, status="erro", error=friendly_error(blocked) if p["name"] == "YouTube"
+                   else "O site pediu uma pausa (muitos pedidos seguidos). Espere um pouco e clique em Tentar de novo.")
+            return
 
 
-def _run_job(job_id: str, url: str, quality: str, fmt: str, res: str = "1080"):
+def _run_job(job_id: str, url: str, quality: str, fmt: str, res: str = "1080") -> str | None:
+    """Baixa e converte. Devolve o erro só quando o site barrou por excesso de pedidos (run_job espera e repete)."""
     job_dir = DOWNLOADS / job_id
     job_dir.mkdir(exist_ok=True)
 
@@ -524,7 +579,10 @@ def _run_job(job_id: str, url: str, quality: str, fmt: str, res: str = "1080"):
         log_history(job_id)
     except Exception as e:  # noqa: BLE001
         msg = str(e).replace("\x1b[0;31m", "").replace("\x1b[0m", "").replace("ERROR: ", "")
+        if is_block(msg):
+            return msg
         update(job_id, status="erro", error=friendly_error(msg))
+    return None
 
 
 def song_names(info: dict, sp: dict | None) -> tuple[str, str]:

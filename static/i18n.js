@@ -237,6 +237,9 @@
 
     // novidades e problema
     'O que chegou nesta versão do Lorota:': ['New in this version of Lorota:', 'Lo nuevo en esta versión de Lorota:'], 'Bora!': ["Let's go!", '¡Vamos!'],
+    '⏳ Pausa automática.': ['⏳ Automatic pause.', '⏳ Pausa automática.'],
+    'Se o site pedir uma pausa, a fila espera e tenta de novo sozinha.': ['If the site asks for a break, the queue waits and retries on its own.', 'Si el sitio pide una pausa, la cola espera y reintenta sola.'],
+    'O site pediu uma pausa (muitos pedidos seguidos). Espere um pouco e clique em Tentar de novo.': ['The site asked for a break (too many requests). Wait a bit and click Try again.', 'El sitio pidió una pausa (demasiados pedidos). Espera un poco y haz clic en Intentar de nuevo.'],
     '🛒 Links do Beatport.': ['🛒 Beatport links.', '🛒 Enlaces de Beatport.'],
     'Cole o link da música e escolha a versão certa na busca.': ['Paste the track link and pick the right version from the search.', 'Pega el enlace de la canción y elige la versión correcta en la búsqueda.'],
     'O link do Beatport não diz o artista. Se não achou a certa, digite artista e música.': ['The Beatport link does not say the artist. If the right one is missing, type artist and track.', 'El enlace de Beatport no dice el artista. Si no aparece la correcta, escribe artista y canción.'],
@@ -300,7 +303,7 @@
     [/^✨ Saiu a versão (.+) do Lorota! Clique em “Atualizar” lá em cima\.$/, (m, i) => [`✨ Lorota ${m[1]} is out! Click “Update” at the top.`, `✨ ¡Salió la versión ${m[1]} de Lorota! Haz clic en “Actualizar” arriba.`][i]],
     [/^Os próximos arquivos vão para (.+)$/, (m, i) => [`Next files go to ${m[1]}`, `Los próximos archivos van a ${m[1]}`][i]],
     [/^(.+) \(clique para abrir\)$/, (m, i) => [`${m[1]} (click to open)`, `${m[1]} (clic para abrir)`][i]],
-    [/^YouTube pediu pausa, tentando de novo em (\d+)s$/, (m, i) => [`YouTube asked for a break, retrying in ${m[1]}s`, `YouTube pidió una pausa, reintentando en ${m[1]}s`][i]],
+    [/^(YouTube|O site) pediu pausa, tentando de novo em (\d+ min|\d+s)$/, (m, i) => { const n = m[1] === 'YouTube' ? m[1] : ['The site', 'El sitio'][i]; return [`${n} asked for a break, retrying in ${m[2]}`, `${n} pidió una pausa, reintentando en ${m[2]}`][i]; }],
     [/^Novidades da v$/, (m, i) => ["What's new in v", 'Novedades de la v'][i]],
     [/^Tudo pronto: (\d+) arquivos?$/, (m, i) => [`All done: ${m[1]} file${m[1] === '1' ? '' : 's'}`, `Todo listo: ${m[1]} archivo${m[1] === '1' ? '' : 's'}`][i]],
   ];
