@@ -873,6 +873,7 @@
     <div class="hd-top"><h3>Novidades da v<span id="newsVer"></span></h3><button type="button" class="x" data-close title="Fechar">×</button></div>
     <p>O que chegou nesta versão do Lorota:</p>
     <ul class="news">
+      <li><b>▶️ Play do Estúdio de volta.</b> Tocar, pausar e ouvir o corte funcionam de novo, em vídeo e em música.</li>
       <li><b>⏳ Pausa automática.</b> Se o site pedir uma pausa, a fila espera e tenta de novo sozinha.</li>
       <li><b>🛒 Links do Beatport.</b> Cole o link da música e escolha a versão certa na busca.</li>
       <li><b>🎧 DJ: Preparar set.</b> Monte sets em ordem, veja tom (Camelot), BPM e energia, marque cues e mande pro pendrive numerado, com rekordbox.xml e etiquetas do Serato.</li>
@@ -2032,7 +2033,12 @@ function togglePlay() {
   if (!ed.peaks) return;
   if (!ed.audio.paused) return ed.audio.pause();
   ed.playEnd = null;
-  if (ed.audio.currentTime >= ed.dur - 0.05) ed.audio.currentTime = 0;
+  const a = ed.audio, s = ed.sel;
+  if (s && ed.mode === 'keep' && a.currentTime >= s[0] - 0.05 && a.currentTime <= s[1] + 0.1) {
+    // dentro do trecho que fica: toca até o fim dele (e, se já chegou no fim, volta pro começo)
+    if (a.currentTime >= s[1] - 0.05) a.currentTime = s[0];
+    ed.playEnd = s[1];
+  } else if (a.currentTime >= ed.dur - 0.05) a.currentTime = 0;
   startAudio();
 }
 function loop() {
@@ -2736,7 +2742,7 @@ function makeDeck(id) {
   audio.addEventListener('loadedmetadata', () => { if (isFinite(audio.duration)) d.dur = audio.duration; audio.currentTime = d.cue; });
   audio.addEventListener('error', () => { if (d.job) toast(`Deck ${id}: não deu para tocar este arquivo.`, true); });
 
-  q('.play').addEventListener('click', () => togglePlay(d));
+  q('.play').addEventListener('click', () => deckTogglePlay(d));
   const cue = q('.cue');
   cue.addEventListener('pointerdown', () => cueDown(d));
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => cue.addEventListener(ev, () => cueUp(d)));
@@ -2834,7 +2840,7 @@ function makeDeck(id) {
   return d;
 }
 
-function togglePlay(d) {
+function deckTogglePlay(d) {
   if (!d.job) return;
   djAudio();
   if (d.cuePreview) { d.cuePreview = false; dq(d, '.cue').classList.remove('on'); return; }  // segurando CUE + play: continua tocando

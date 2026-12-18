@@ -237,6 +237,8 @@
 
     // novidades e problema
     'O que chegou nesta versão do Lorota:': ['New in this version of Lorota:', 'Lo nuevo en esta versión de Lorota:'], 'Bora!': ["Let's go!", '¡Vamos!'],
+    '▶️ Play do Estúdio de volta.': ['▶️ Studio play is back.', '▶️ Vuelve el play del Estudio.'],
+    'Tocar, pausar e ouvir o corte funcionam de novo, em vídeo e em música.': ['Play, pause and previewing the cut work again, for video and music.', 'Reproducir, pausar y escuchar el corte funcionan de nuevo, en video y en música.'],
     '⏳ Pausa automática.': ['⏳ Automatic pause.', '⏳ Pausa automática.'],
     'Se o site pedir uma pausa, a fila espera e tenta de novo sozinha.': ['If the site asks for a break, the queue waits and retries on its own.', 'Si el sitio pide una pausa, la cola espera y reintenta sola.'],
     'O site pediu uma pausa (muitos pedidos seguidos). Espere um pouco e clique em Tentar de novo.': ['The site asked for a break (too many requests). Wait a bit and click Try again.', 'El sitio pidió una pausa (demasiados pedidos). Espera un poco y haz clic en Intentar de nuevo.'],
