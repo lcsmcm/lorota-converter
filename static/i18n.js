@@ -89,7 +89,7 @@
     'Esse vídeo é privado.': ['This video is private.', 'Este video es privado.'],
     'Esse conteúdo não está disponível (removido ou bloqueado na sua região).': ['This content is unavailable (removed or blocked in your region).', 'Este contenido no está disponible (eliminado o bloqueado en tu región).'],
     'Esse site ou link não é suportado.': ["This site or link isn't supported.", 'Este sitio o enlace no es compatible.'],
-    'O YouTube pediu uma pausa (muitos pedidos seguidos). Espere um pouco e clique em Tentar de novo.': ['YouTube asked for a break (too many requests). Wait a bit and click Try again.', 'YouTube pidió una pausa (demasiados pedidos). Espera un poco y haz clic en Intentar de nuevo.'],
+    'O YouTube está barrando a sua internet agora. Reinicie o modem ou use a internet do celular e clique em Tentar de novo.': ['YouTube is blocking your internet right now. Restart your router or use your phone\'s internet and click Try again.', 'YouTube está bloqueando tu internet ahora. Reinicia el módem o usa los datos del celular y haz clic en Intentar de nuevo.'],
 
     // Estúdio (tela inicial)
     '🎛️ Estúdio': ['🎛️ Studio', '🎛️ Estudio'],

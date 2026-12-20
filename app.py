@@ -31,6 +31,13 @@ def get_ytdlp():
     return yt_dlp
 
 
+def new_ydl(opts: dict):
+    """YoutubeDL com o JavaScript liberado (Deno ou Node, o que existir no PC).
+    O YouTube exige isso para liberar todos os formatos."""
+    base = {"js_runtimes": {"deno": {"path": None}, "node": {"path": None}}}
+    return get_ytdlp().YoutubeDL({**base, **opts})
+
+
 # Sem janela de console (.exe ou pythonw) não existe stdout/stderr — evita erro nos prints do Flask
 import os
 if sys.stdout is None:
@@ -287,7 +294,7 @@ def expand_collection(url: str) -> dict:
     """Lê só a lista de faixas (sem baixar nada) para virar um item por música."""
     opts = {"quiet": True, "no_warnings": True, "extract_flat": "in_playlist", "skip_download": True,
             "playlistend": MAX_COLLECTION}
-    with get_ytdlp().YoutubeDL(opts) as ydl:
+    with new_ydl(opts) as ydl:
         info = ydl.extract_info(url, download=False)
     tracks = []
     for e in info.get("entries") or []:
@@ -359,7 +366,7 @@ def is_block(msg: str) -> bool:
 def friendly_error(msg: str) -> str:
     low = msg.lower()
     if is_block(msg):
-        return "O YouTube pediu uma pausa (muitos pedidos seguidos). Espere um pouco e clique em Tentar de novo."
+        return "O YouTube está barrando a sua internet agora. Reinicie o modem ou use a internet do celular e clique em Tentar de novo."
     if "private video" in low:
         return "Esse vídeo é privado."
     if "video unavailable" in low or "not available" in low:
@@ -524,7 +531,7 @@ def _run_job(job_id: str, url: str, quality: str, fmt: str, res: str = "1080") -
         opts["ffmpeg_location"] = str(Path(FFMPEG).parent)
 
     try:
-        with get_ytdlp().YoutubeDL(opts) as ydl:
+        with new_ydl(opts) as ydl:
             info = ydl.extract_info(url, download=True)
         if info.get("entries"):  # resultado de busca (Spotify)
             info = info["entries"][0] or {}
@@ -744,7 +751,7 @@ def search():
     if not q:
         return jsonify(results=[])
     try:
-        with get_ytdlp().YoutubeDL({"quiet": True, "no_warnings": True, "extract_flat": True, "skip_download": True}) as ydl:
+        with new_ydl({"quiet": True, "no_warnings": True, "extract_flat": True, "skip_download": True}) as ydl:
             info = ydl.extract_info(f"ytsearch6:{q}", download=False)
     except Exception:  # noqa: BLE001
         return jsonify(error="A busca não respondeu. Confira a internet."), 502
