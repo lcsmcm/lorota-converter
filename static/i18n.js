@@ -89,7 +89,15 @@
     'Esse vídeo é privado.': ['This video is private.', 'Este video es privado.'],
     'Esse conteúdo não está disponível (removido ou bloqueado na sua região).': ['This content is unavailable (removed or blocked in your region).', 'Este contenido no está disponible (eliminado o bloqueado en tu región).'],
     'Esse site ou link não é suportado.': ["This site or link isn't supported.", 'Este sitio o enlace no es compatible.'],
-    'O YouTube está barrando a sua internet agora. Reinicie o modem ou use a internet do celular e clique em Tentar de novo.': ['YouTube is blocking your internet right now. Restart your router or use your phone\'s internet and click Try again.', 'YouTube está bloqueando tu internet ahora. Reinicia el módem o usa los datos del celular y haz clic en Intentar de nuevo.'],
+    'O YouTube pediu para confirmar que não é um robô. Clique em Entrar no YouTube (embaixo da caixa do link) e depois em Tentar de novo.': ['YouTube asked to confirm you are not a robot. Click Sign in to YouTube (below the link box) and then Try again.', 'YouTube pidió confirmar que no eres un robot. Haz clic en Entrar en YouTube (debajo de la caja del enlace) y luego en Intentar de nuevo.'],
+    'O YouTube barrou mesmo com o login. Clique em Sair do YouTube, entre de novo e clique em Tentar de novo.': ['YouTube blocked it even with the sign-in. Click Sign out of YouTube, sign in again and click Try again.', 'YouTube bloqueó incluso con la sesión iniciada. Haz clic en Salir de YouTube, entra de nuevo y haz clic en Intentar de nuevo.'],
+    'Entrar no YouTube': ['Sign in to YouTube', 'Entrar en YouTube'],
+    'Sair do YouTube': ['Sign out of YouTube', 'Salir de YouTube'],
+    'Pronto: os downloads do YouTube agora vão com o seu login.': ['Done: YouTube downloads now use your sign-in.', 'Listo: las descargas de YouTube ahora usan tu sesión.'],
+    'Você saiu do YouTube no Lorota.': ['You signed out of YouTube in Lorota.', 'Saliste de YouTube en Lorota.'],
+    'Não entrou no YouTube (a janela foi fechada antes).': ['Did not sign in to YouTube (the window was closed first).', 'No entraste en YouTube (la ventana se cerró antes).'],
+    'Entrar no YouTube só funciona no app (não no navegador).': ['Signing in to YouTube only works in the app (not in the browser).', 'Entrar en YouTube solo funciona en la app (no en el navegador).'],
+    'Use uma conta do Google secundária: evita o YouTube pedir confirmação de robô': ['Use a secondary Google account: stops YouTube from asking for robot confirmation', 'Usa una cuenta de Google secundaria: evita que YouTube pida confirmar que no eres un robot'],
 
     // Estúdio (tela inicial)
     '🎛️ Estúdio': ['🎛️ Studio', '🎛️ Estudio'],

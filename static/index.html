@@ -962,6 +962,7 @@
       <button type="button" class="chg" id="chgDir">Trocar pasta</button>
       <button type="button" class="chg reset" id="resetDir" hidden title="Voltar para a pasta downloads do app">Padrão</button>
       <button type="button" class="chg" id="optBtn" aria-expanded="false">Opções</button>
+      <button type="button" class="chg" id="ytBtn" title="Use uma conta do Google secundária: evita o YouTube pedir confirmação de robô">Entrar no YouTube</button>
     </div>
     <div class="copts" id="copts" hidden>
       <label class="copt"><input type="checkbox" data-o="playlist_folder"><span><b>Pasta para cada playlist</b><small>As músicas de uma playlist/álbum vão para uma pasta com o nome dela</small></span></label>
@@ -1313,7 +1314,25 @@ async function setFolder(body) {
   bar.classList.remove('flash'); bar.offsetWidth; bar.classList.add('flash');
   toast(s.is_default ? 'Voltou a salvar na pasta downloads do app' : 'Os próximos arquivos vão para ' + s.save_folder);
 }
-fetch('/api/settings').then(r => r.json()).then(s => { showFolder(s); showOpts(s.opts); }).catch(() => {});
+fetch('/api/settings').then(r => r.json()).then(s => { showFolder(s); showOpts(s.opts); showYt(s.yt_login); }).catch(() => {});
+// ---------- login do YouTube (quando ele pede "confirme que não é um robô") ----------
+const ytBtn = document.getElementById('ytBtn');
+let ytLogged = false;
+function showYt(on) { ytLogged = !!on; ytBtn.textContent = on ? 'Sair do YouTube' : 'Entrar no YouTube'; ytBtn.classList.toggle('reset', !!on); }
+ytBtn.addEventListener('click', async () => {
+  if (ytLogged) {
+    await fetch('/api/youtube-logout', { method: 'POST' });
+    showYt(false);
+    return toast('Você saiu do YouTube no Lorota.');
+  }
+  if (!(APP_MODE && window.pywebview?.api?.youtube_login)) return toast('Entrar no YouTube só funciona no app (não no navegador).', true);
+  ytBtn.disabled = true;
+  try {
+    const ok = await window.pywebview.api.youtube_login();
+    showYt(ok);
+    toast(ok ? 'Pronto: os downloads do YouTube agora vão com o seu login.' : 'Não entrou no YouTube (a janela foi fechada antes).', !ok);
+  } finally { ytBtn.disabled = false; }
+});
 const optBtn = document.getElementById('optBtn'), copts = document.getElementById('copts');
 function showOpts(o) { if (o) copts.querySelectorAll('input').forEach(i => { i.checked = !!o[i.dataset.o]; }); }
 optBtn.addEventListener('click', () => { copts.hidden = !copts.hidden; optBtn.setAttribute('aria-expanded', !copts.hidden); });

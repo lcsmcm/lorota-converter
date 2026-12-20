@@ -35,7 +35,51 @@ def new_ydl(opts: dict):
     """YoutubeDL com o JavaScript liberado (Deno ou Node, o que existir no PC).
     O YouTube exige isso para liberar todos os formatos."""
     base = {"js_runtimes": {"deno": {"path": None}, "node": {"path": None}}}
-    return get_ytdlp().YoutubeDL({**base, **opts})
+    if yt_cookie_file().exists():  # entrou no YouTube pelo app: os pedidos vão logados
+        base["cookiefile"] = str(yt_cookie_file())
+    return _ydl_class()({**base, **opts})
+
+
+_cookie_lock = threading.Lock()
+_YDL = None
+
+
+def _ydl_class():
+    """YoutubeDL que grava o arquivo de login um de cada vez (até 3 downloads rodam juntos)."""
+    global _YDL
+    if _YDL is None:
+        class LockedYDL(get_ytdlp().YoutubeDL):
+            def save_cookies(self):
+                with _cookie_lock:
+                    super().save_cookies()
+        _YDL = LockedYDL
+    return _YDL
+
+
+def yt_cookie_file() -> Path:
+    return DOWNLOADS / "youtube_login.txt"
+
+
+YT_LOGIN_COOKIES = ("SAPISID", "__Secure-3PAPISID", "__Secure-1PSID", "__Secure-3PSID", "LOGIN_INFO")
+
+
+def save_yt_cookies(cookies) -> bool:
+    """Guarda os cookies do YouTube (formato Netscape, o que o yt-dlp lê). Devolve True se está logado."""
+    rows, names = [], set()
+    far = int(time.time()) + 365 * 86400
+    for c in cookies:
+        for name, m in c.items():
+            domain = m["domain"] or ".youtube.com"
+            if "youtube.com" not in domain:
+                continue
+            names.add(name)
+            rows.append("\t".join([domain, "TRUE" if domain.startswith(".") else "FALSE", m["path"] or "/",
+                                   "TRUE" if m["secure"] else "FALSE", str(far), name, m.value]))
+    if not names & set(YT_LOGIN_COOKIES):
+        return False
+    with _cookie_lock:
+        yt_cookie_file().write_text("# Netscape HTTP Cookie File\n" + "\n".join(rows) + "\n", encoding="utf-8")
+    return True
 
 
 # Sem janela de console (.exe ou pythonw) não existe stdout/stderr — evita erro nos prints do Flask
@@ -366,7 +410,9 @@ def is_block(msg: str) -> bool:
 def friendly_error(msg: str) -> str:
     low = msg.lower()
     if is_block(msg):
-        return "O YouTube está barrando a sua internet agora. Reinicie o modem ou use a internet do celular e clique em Tentar de novo."
+        return ("O YouTube pediu para confirmar que não é um robô. Clique em Entrar no YouTube (embaixo da caixa do link) e depois em Tentar de novo."
+                if not yt_cookie_file().exists() else
+                "O YouTube barrou mesmo com o login. Clique em Sair do YouTube, entre de novo e clique em Tentar de novo.")
     if "private video" in low:
         return "Esse vídeo é privado."
     if "video unavailable" in low or "not available" in low:
@@ -432,6 +478,10 @@ def run_job(*args):
             if (jobs.get(job_id) or {}).get("status") == "pronto":
                 with _pause_lock:
                     p["strikes"] = 0
+            return
+        if p["name"] == "YouTube" and "not a bot" in blocked.lower() and not yt_cookie_file().exists():
+            # sem login, esperar não adianta: mostra logo o caminho (Entrar no YouTube)
+            update(job_id, status="erro", error=friendly_error(blocked))
             return
         with _pause_lock:
             if began >= p["until"]:  # recusas de itens que já estavam rodando juntos contam como uma
@@ -1029,7 +1079,15 @@ def delete_job(job_id):
 @app.get("/api/settings")
 def get_settings():
     folder = save_dir()
-    return jsonify(save_folder=str(folder), is_default=(folder == DEFAULT_SAVE), opts=conv_opts())
+    return jsonify(save_folder=str(folder), is_default=(folder == DEFAULT_SAVE), opts=conv_opts(),
+                   yt_login=yt_cookie_file().exists())
+
+
+@app.post("/api/youtube-logout")
+def youtube_logout():
+    with _cookie_lock:
+        yt_cookie_file().unlink(missing_ok=True)
+    return jsonify(ok=True)
 
 
 @app.post("/api/settings")
@@ -2645,6 +2703,30 @@ class WindowApi:
     def open_url(self, url):
         if str(url).startswith("https://github.com/"):
             webbrowser.open(url)
+
+    def youtube_login(self):
+        """Abre uma janela para a pessoa entrar no YouTube. Quando ela entra, guarda o login e fecha.
+        Devolve True se entrou, False se fechou a janela antes."""
+        import webview
+
+        win = webview.create_window(
+            "Entrar no YouTube — Lorota Converter",
+            "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F",
+            width=520, height=720)
+        closed = threading.Event()
+        win.events.closed += lambda: closed.set()
+        while not closed.wait(2):
+            try:
+                url = win.get_current_url() or ""
+                if not url.startswith("https://www.youtube.com"):
+                    continue
+                if save_yt_cookies(win.get_cookies() or []):
+                    threading.Timer(0.5, win.destroy).start()
+                    closed.wait(5)
+                    return True
+            except Exception:  # noqa: BLE001
+                continue
+        return yt_cookie_file().exists()
 
     def choose_files(self):
         """Abre a janela do sistema pra escolher músicas ou vídeos. Devolve a lista de caminhos."""
