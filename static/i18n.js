@@ -247,6 +247,10 @@
 
     // novidades e problema
     'O que chegou nesta versão do Lorota:': ['New in this version of Lorota:', 'Lo nuevo en esta versión de Lorota:'], 'Bora!': ["Let's go!", '¡Vamos!'],
+    '🔑 Entrar no YouTube.': ['🔑 Sign in to YouTube.', '🔑 Entrar en YouTube.'],
+    'Se ele pedir para confirmar que você não é um robô, entre com a sua conta pelo botão ao lado de Opções.': ['If it asks you to confirm you are not a robot, sign in with your account using the button next to Options.', 'Si te pide confirmar que no eres un robot, entra con tu cuenta con el botón al lado de Opciones.'],
+    '🎧 Vídeos para membros.': ['🎧 Members-only videos.', '🎧 Videos para miembros.'],
+    'Com a conta que é membro do canal, dá para converter o que ela já pode assistir.': ['With the account that is a channel member, you can convert what it can already watch.', 'Con la cuenta que es miembro del canal, puedes convertir lo que ya puede ver.'],
     '▶️ Play do Estúdio de volta.': ['▶️ Studio play is back.', '▶️ Vuelve el play del Estudio.'],
     'Tocar, pausar e ouvir o corte funcionam de novo, em vídeo e em música.': ['Play, pause and previewing the cut work again, for video and music.', 'Reproducir, pausar y escuchar el corte funcionan de nuevo, en video y en música.'],
     '⏳ Pausa automática.': ['⏳ Automatic pause.', '⏳ Pausa automática.'],
