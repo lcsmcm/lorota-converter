@@ -34,7 +34,8 @@ def get_ytdlp():
 def new_ydl(opts: dict):
     """YoutubeDL com o JavaScript liberado (Deno ou Node, o que existir no PC).
     O YouTube exige isso para liberar todos os formatos."""
-    base = {"js_runtimes": {"deno": {"path": None}, "node": {"path": None}}}
+    deno = RES_DIR / ("deno.exe" if IS_WIN else "deno")  # vai embutido no app pronto (build.bat)
+    base = {"js_runtimes": {"deno": {"path": str(deno) if deno.exists() else None}, "node": {"path": None}}}
     if yt_cookie_file().exists():  # entrou no YouTube pelo app: os pedidos vão logados
         base["cookiefile"] = str(yt_cookie_file())
     return _ydl_class()({**base, **opts})
@@ -413,6 +414,10 @@ def friendly_error(msg: str) -> str:
         return ("O YouTube pediu para confirmar que não é um robô. Clique em Entrar no YouTube (embaixo da caixa do link) e depois em Tentar de novo."
                 if not yt_cookie_file().exists() else
                 "O YouTube barrou mesmo com o login. Clique em Sair do YouTube, entre de novo e clique em Tentar de novo.")
+    if "members-only" in low or "channel's members" in low:
+        return ("Esse vídeo é só para membros do canal. Clique em Entrar no YouTube (embaixo da caixa do link), entre com a conta que é membro e depois em Tentar de novo."
+                if not yt_cookie_file().exists() else
+                "Esse vídeo é só para membros, e a conta que está no Lorota não tem acesso. Confira o nível de membro ou clique em Sair do YouTube e entre com a conta que é membro.")
     if "private video" in low:
         return "Esse vídeo é privado."
     if "video unavailable" in low or "not available" in low:
@@ -2711,10 +2716,12 @@ class WindowApi:
 
         win = webview.create_window(
             "Entrar no YouTube — Lorota Converter",
-            "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F",
-            width=520, height=720)
+            html="<body style='background:#0d0716'></body>", width=520, height=720)
         closed = threading.Event()
         win.events.closed += lambda: closed.set()
+        # começa sem conta nenhuma: senão a janela reaproveita a última e não dá para trocar
+        win.clear_cookies()
+        win.load_url("https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F")
         while not closed.wait(2):
             try:
                 url = win.get_current_url() or ""

@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 PY="${PYTHON:-python3}"
 
 [ -d .venv-mac ] || "$PY" -m venv .venv-mac
-.venv-mac/bin/python -m pip install -q -U flask yt-dlp pywebview pyinstaller pillow qrcode numpy mutagen
+.venv-mac/bin/python -m pip install -q -U flask "yt-dlp[default,deno]" pywebview pyinstaller pillow qrcode numpy mutagen
 
 # ffmpeg e ffprobe prontos para Mac com chip Apple (arm64), sem precisar do Homebrew
 FF=build/mac-ffmpeg
@@ -21,11 +21,15 @@ for tool in ffmpeg ffprobe; do
 done
 "$FF/ffmpeg" -hide_banner -version | head -1
 
+# deno: roda o JavaScript que o YouTube exige (sem ele, o login não adianta)
+DENO="$(.venv-mac/bin/python -c 'import deno; print(deno.find_deno_bin())')"
+
 .venv-mac/bin/python -m PyInstaller --noconfirm --windowed --name "Lorota Converter" \
   --icon docs/icon.png --osx-bundle-identifier com.lorotacorp.converter \
   --add-data "static:static" \
   --add-binary "$FF/ffmpeg:." --add-binary "$FF/ffprobe:." \
-  --collect-submodules yt_dlp app.py
+  --add-binary "$DENO:." \
+  --collect-submodules yt_dlp --collect-all yt_dlp_ejs app.py
 
 REL="release/Lorota Converter Mac"
 rm -rf "$REL" && mkdir -p "$REL"
